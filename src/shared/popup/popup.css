@@ -1,0 +1,123 @@
+/* StdPopup 공통 스타일 */
+
+/* modalRender로 감싼 상자: 크기 조절 손잡이의 기준 위치 */
+.std-popup-frame {
+  position: relative;
+}
+.std-popup .ant-modal-container {
+  overflow: hidden;
+}
+
+.std-popup-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* 타이틀바: 왼쪽 제목 / 오른쪽 [닫기]+업무버튼. 끌어서 이동 */
+.std-popup-titlebar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px 0 20px;
+  background: var(--popup-title-bg);
+  color: #fff;
+  cursor: move;
+  user-select: none;
+}
+.std-popup-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.std-popup-actions {
+  display: flex;
+  gap: 6px;
+  cursor: default;
+}
+
+/* 본문: 남은 높이를 채우고 넘치면 세로 스크롤 */
+.std-popup-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 20px 20px;
+}
+
+/* 크기 조절 손잡이 (가장자리 6px, 모서리 12px) */
+.std-popup-resize {
+  position: absolute;
+  z-index: 10; /* AntD 팝업 상자(.ant-modal-container)보다 위에 있어야 마우스가 닿는다 */
+  /* AntD는 바깥 .ant-modal에 pointer-events: none을 주고 상자 안에서만 다시 켠다.
+     손잡이는 상자 밖(형제)에 있으므로 직접 켜야 마우스 이벤트를 받는다. */
+  pointer-events: auto;
+}
+.std-popup-resize-n,
+.std-popup-resize-s {
+  left: 12px;
+  right: 12px;
+  height: 6px;
+  cursor: ns-resize;
+}
+.std-popup-resize-n {
+  top: -3px;
+}
+.std-popup-resize-s {
+  bottom: -3px;
+}
+.std-popup-resize-e,
+.std-popup-resize-w {
+  top: 12px;
+  bottom: 12px;
+  width: 6px;
+  cursor: ew-resize;
+}
+.std-popup-resize-e {
+  right: -3px;
+}
+.std-popup-resize-w {
+  left: -3px;
+}
+.std-popup-resize-ne,
+.std-popup-resize-nw,
+.std-popup-resize-se,
+.std-popup-resize-sw {
+  width: 12px;
+  height: 12px;
+}
+.std-popup-resize-ne {
+  top: -3px;
+  right: -3px;
+  cursor: nesw-resize;
+}
+.std-popup-resize-sw {
+  bottom: -3px;
+  left: -3px;
+  cursor: nesw-resize;
+}
+.std-popup-resize-nw {
+  top: -3px;
+  left: -3px;
+  cursor: nwse-resize;
+}
+.std-popup-resize-se {
+  bottom: -3px;
+  right: -3px;
+  cursor: nwse-resize;
+}
+
+/* 끄는 동안 페이지 전체 글자 선택 방지 */
+body.std-popup-dragging {
+  user-select: none;
+}
+
+/* StdPopupActions가 버튼을 넣는 자리: 상자 없이 안의 버튼만 나란히 배치 */
+.std-popup-actions-slot {
+  display: contents;
+}

@@ -1,0 +1,22 @@
+/* 첨부파일 공통 스타일 (AttachList) */
+.attach-box {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.attach-empty {
+  color: var(--text-muted);
+}
+.attach-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attach-list li + li {
+  margin-top: 4px;
+}
+.attach-size {
+  color: var(--text-muted);
+  font-size: 12px;
+}

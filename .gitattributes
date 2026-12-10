@@ -1,0 +1,2 @@
+# 줄바꿈을 LF로 고정 (Windows autocrlf로 CRLF가 되면 Prettier 검사가 깨짐). 바이너리는 자동 감지
+* text=auto eol=lf

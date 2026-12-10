@@ -1,0 +1,52 @@
+/* StdGrid 공통 스타일 (RealGrid 기본 스타일 위에 덮어씀) */
+.std-grid {
+  width: 100%;
+  font-size: 12px;
+}
+.std-grid-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  background: var(--panel-bg);
+}
+
+/* 공통코드 조회 중 (그리드 생성 전) */
+.std-grid-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  border: 1px solid var(--border);
+}
+
+/* 열 정렬 (StdColumn.align → styleName) */
+.std-grid .rg-align-left {
+  text-align: left;
+}
+.std-grid .rg-align-center {
+  text-align: center;
+}
+.std-grid .rg-align-right {
+  text-align: right;
+}
+
+/* 링크 열 (StdColumn.link) */
+.std-grid .rg-link {
+  color: var(--app-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 입력 가능한 셀 (StdColumn.editable): 연한 노란 배경으로 읽기전용 셀과 구분 */
+.std-grid .rg-editable {
+  background: #fffbe6;
+}
+
+/* 필수 입력 열 헤더의 * (StdColumn.required) */
+.std-grid .rg-header-required {
+  margin-right: 2px;
+  color: #e5484d;
+}

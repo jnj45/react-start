@@ -1,0 +1,37 @@
+﻿/*
+ * 전역 CSS. 레이아웃 색상·크기는 여기 CSS 변수로 한곳에서 관리한다.
+ * (AntD 컴포넌트 색상은 src/app/AppProviders.tsx의 token으로 관리. --app-primary는 token.colorPrimary와 같은 값)
+ */
+:root {
+  --app-primary: #1d4ed8;
+  --app-primary-dark: #1e3a8a;
+  --text-body: #1f2329;
+  --text-muted: #5c6370;
+  --border: #d9dde3;
+  --page-bg: #fff;
+  --panel-bg: #fafbfd;
+
+  --gnb-bg: #eef1fb;
+  --gnb-text: #5b6478;
+  --mdi-bg: #0b1a5c;
+  --lnb-bg: #3a5bd9;
+  --lnb-width: 44px;
+
+  --popup-title-bg: #0b1a5c;
+  --detail-label-bg: #eef1fb;
+  --detail-line: #0b1a5c;
+
+  --favorite-on: #fadb14;
+  --favorite-off: #b8bec8;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  color: var(--text-body);
+}

@@ -1,0 +1,446 @@
+/* 로그인 후 화면 틀(헤더, GNB, MDI, LNB) 스타일. 색상 변수는 src/index.css의 :root 참고 */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--page-bg);
+}
+
+/* 공통: 아이콘만 있는 버튼 */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+.icon-button:hover {
+  color: var(--app-primary);
+}
+
+/* ── 헤더 ── */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 16px;
+  background: #fff;
+}
+.app-logo {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.app-logo-mark {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--app-primary);
+}
+.app-logo-text {
+  font-size: 13px;
+  font-weight: 600;
+}
+.app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-user {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ── GNB ── */
+.app-gnb {
+  height: 34px;
+  background: var(--gnb-bg);
+  position: relative;
+  z-index: 20;
+}
+.gnb-list {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+.gnb-item {
+  position: relative;
+}
+.gnb-label {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--gnb-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gnb-label.is-active {
+  color: var(--app-primary);
+}
+.gnb-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: grid;
+  grid-template-columns: max-content;
+  gap: 14px 40px;
+  min-width: 200px;
+  padding: 16px 20px;
+  border: 1px solid var(--app-primary);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15);
+}
+.gnb-dropdown.align-right {
+  left: auto;
+  right: 0;
+}
+.gnb-dropdown.two-columns {
+  grid-template-columns: repeat(2, max-content);
+}
+.gnb-group ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gnb-group-title {
+  padding-left: 8px;
+  border-left: 2px solid var(--app-primary);
+  color: var(--app-primary);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gnb-group-link {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gnb-leaf {
+  display: block;
+  padding: 3px 8px;
+  border: 0;
+  background: none;
+  color: var(--text-body);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gnb-leaf:hover,
+.gnb-group-link:hover {
+  text-decoration: underline;
+}
+
+/* ── MDI 탭 바 ── */
+.mdi-bar {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  background: var(--mdi-bg);
+}
+.mdi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+.mdi-icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.mdi-home {
+  width: var(--lnb-width);
+  background: var(--lnb-bg);
+}
+.mdi-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none; /* 스크롤바는 숨기고 « » 버튼으로 이동 */
+}
+.mdi-tab {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  border-right: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+.mdi-tab.is-active {
+  background: #fff;
+  color: var(--app-primary);
+}
+.mdi-tab-title {
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mdi-tab-close {
+  padding: 0 10px 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 10px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.mdi-tab-close:hover {
+  opacity: 1;
+}
+
+/* ── 본문 (LNB + 화면) ── */
+.app-body {
+  position: relative; /* LNB 패널의 위치 기준 */
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.app-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.mdi-content {
+  flex: 1;
+  overflow: auto;
+}
+.mdi-pane {
+  padding: 14px 24px;
+}
+.mdi-empty {
+  margin-top: 120px;
+}
+.app-footer {
+  padding: 8px 24px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ── LNB ── */
+.app-lnb {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--lnb-width);
+  padding-top: 6px;
+  background: var(--lnb-bg);
+}
+.lnb-icon {
+  height: 40px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 17px;
+  cursor: pointer;
+}
+.lnb-icon:hover,
+.lnb-icon.is-active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.lnb-backdrop {
+  position: absolute;
+  inset: 0 0 0 var(--lnb-width);
+  z-index: 30;
+  background: rgba(15, 23, 42, 0.15);
+}
+.lnb-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--lnb-width);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  width: 290px;
+  background: var(--gnb-bg);
+  box-shadow: 4px 0 16px rgba(15, 23, 42, 0.15);
+}
+.lnb-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 8px;
+}
+.lnb-panel-header h2 {
+  margin: 0;
+  color: var(--app-primary-dark);
+  font-size: 17px;
+  font-weight: 800;
+}
+.lnb-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px 16px;
+}
+.lnb-search {
+  margin-bottom: 10px;
+}
+.lnb-accordion {
+  background: none;
+}
+/* AntD Collapse 내부 클래스(.ant-collapse-*)를 덮어써서 디자인 시안에 맞춤 */
+.lnb-accordion > .ant-collapse-item > .ant-collapse-header {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--app-primary-dark);
+}
+.lnb-accordion > .ant-collapse-item-active > .ant-collapse-header {
+  background: var(--app-primary);
+  color: #fff;
+}
+.lnb-group {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.lnb-group:last-child {
+  border-bottom: 0;
+}
+.lnb-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lnb-group-link {
+  justify-content: flex-start;
+}
+.lnb-leaf-list {
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+}
+.lnb-leaf {
+  display: block;
+  width: 100%;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.lnb-leaf:hover,
+.lnb-leaf.is-active {
+  color: var(--app-primary);
+  font-weight: 600;
+}
+
+/* 즐겨찾기 패널 */
+.favorite-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.favorite-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff;
+}
+.favorite-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.favorite-name {
+  font-weight: 600;
+}
+.favorite-path {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* ── 전체메뉴 맵 ── */
+.menu-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+.menu-map-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.menu-map-card h3 {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-weight: 700;
+}
+.menu-map-group {
+  margin-bottom: 10px;
+}
+.menu-map-group ul {
+  margin: 2px 0 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+}
+.menu-map-group-title {
+  color: var(--app-primary-dark);
+  font-size: 14px;
+  font-weight: 700;
+}
+.menu-map-link,
+.menu-map-leaf {
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-map-leaf {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.menu-map-link:hover,
+.menu-map-leaf:hover {
+  color: var(--app-primary);
+  text-decoration: underline;
+}

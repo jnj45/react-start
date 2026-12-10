@@ -1,0 +1,54 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: linear-gradient(135deg, #eef2ff 0%, #f5f7fa 100%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+/* OTP 등록 단계 (OtpStep.tsx) */
+.otp-setup {
+  margin-bottom: 16px;
+  text-align: center;
+}
+.otp-setup-steps {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  text-align: left;
+  font-size: 13px;
+}
+.otp-setup-steps li + li {
+  margin-top: 2px;
+}
+.otp-setup-note {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 12px;
+  text-align: left;
+}
+.otp-qr {
+  margin: 0 auto 10px;
+}
+.otp-secret {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.otp-secret-key {
+  word-break: break-all;
+}
+
+.login-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+}

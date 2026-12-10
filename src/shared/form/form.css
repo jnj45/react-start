@@ -1,0 +1,20 @@
+/* shared/form 공통 스타일 */
+
+/* 읽기전용 라디오: 마우스로 바꿀 수 없음 표시 (값 변경 자체는 CodeRadio에서 막음) */
+.code-radio-readonly .ant-radio-wrapper {
+  cursor: default;
+}
+.code-radio-readonly .ant-radio-input {
+  cursor: default;
+}
+
+/* FormTextArea의 바이트 수 표시 */
+.form-byte-count {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+}
+.form-byte-count.is-over {
+  color: #e5484d;
+}

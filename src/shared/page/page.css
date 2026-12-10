@@ -1,0 +1,150 @@
+/* 업무 화면 공통 요소: 제목 줄, 검색조건 영역, 소제목 줄 */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.page-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.favorite-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  color: var(--favorite-off);
+  cursor: pointer;
+}
+.favorite-toggle.is-favorite {
+  color: var(--favorite-on);
+}
+.page-breadcrumb {
+  font-size: 12px;
+}
+.page-breadcrumb li:last-child {
+  color: var(--app-primary);
+  font-weight: 600;
+}
+.page-help {
+  color: var(--text-muted);
+}
+
+.search-panel {
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-bg);
+}
+/* 입력 격자(남는 폭 전부) + 맨 우측 버튼 영역 */
+.search-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.search-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.search-grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+.search-panel .ant-form-item {
+  margin-bottom: 0;
+}
+@media (max-width: 1200px) {
+  .search-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 6px;
+}
+.section-extra {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+/* 상세 표 (DetailTable) */
+.detail-table {
+  display: grid;
+  grid-template-columns: repeat(var(--detail-cols), var(--label-width) minmax(0, 1fr));
+  margin-bottom: 18px;
+  border-top: 2px solid var(--detail-line);
+  border-left: 1px solid var(--border);
+  font-size: 13px;
+}
+.detail-label,
+.detail-value {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.detail-label {
+  justify-content: flex-end;
+  background: var(--detail-label-bg);
+  font-weight: 600;
+  text-align: right;
+}
+.detail-value {
+  gap: 6px;
+  min-width: 0;
+}
+.detail-required {
+  margin-right: 3px;
+  color: #e5484d;
+}
+
+.section-count {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--app-primary);
+}
+
+/* 상세 표 안의 입력 컴포넌트(Form*): 아래 여백을 없애고, 칸에 입력이 하나뿐이면 칸 너비를 채운다.
+   오류 문구는 입력칸 아래에 표시된다 */
+.detail-value > .ant-form-item {
+  margin-bottom: 0;
+}
+.detail-value > .ant-form-item:only-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 로딩 표시 (PageLoading): 영역 가운데 */
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding: 80px 0;
+}

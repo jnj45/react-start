@@ -10,7 +10,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { ADMIN_ONLY_MENU_IDS, allMenus } from '../data/menus';
 import { initialFavorites } from '../data/favorites';
 import { findUserByToken } from './auth';
-import type { MenuNode } from '../../app/menu/types';
+import type { MenuNode } from '../../shared/api/generated/model';
 import type { MockUser } from '../data/users';
 
 const API = import.meta.env.VITE_API_BASE_URL;

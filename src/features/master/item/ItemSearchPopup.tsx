@@ -23,7 +23,8 @@ import { SectionHeader } from '../../../shared/page/SectionHeader';
 import { FormInput } from '../../../shared/form/FormInput';
 import { StdGrid, type StdColumn, type StdGridHandle } from '../../../shared/grid/StdGrid';
 import { useItems } from './api';
-import type { Item, ItemSearch } from './types';
+import type { Item } from '../../../shared/api/generated/model';
+import type { ItemSearch } from './types';
 
 const POPUP_WIDTH = 800;
 const POPUP_HEIGHT = 600;

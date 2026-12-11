@@ -14,7 +14,7 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { AuthUser } from './types';
+import type { AuthUser } from '../../shared/api/generated/model';
 
 // 스토어가 가진 값(상태)과 그 값을 바꾸는 함수(액션)의 타입
 type AuthState = {

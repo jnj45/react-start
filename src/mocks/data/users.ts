@@ -6,7 +6,7 @@
  *   - admin: 사용 → 첫 로그인 때 QR 등록, 이후 매번 6자리 입력 (30일 기기 기억 가능)
  *   - user1: 미사용 → 비밀번호만으로 로그인
  */
-import type { AuthUser } from '../../features/auth/types';
+import type { AuthUser } from '../../shared/api/generated/model';
 
 // 교차 타입(&): AuthUser의 모든 필드 + 서버만 아는 필드(password, otpEnabled)를 가진 타입
 export type MockUser = AuthUser & { password: string; otpEnabled: boolean };

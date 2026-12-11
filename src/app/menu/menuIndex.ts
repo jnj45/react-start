@@ -8,7 +8,8 @@
  */
 import { useMemo } from 'react';
 import { useMenus } from './api';
-import type { MenuLeaf, MenuNode } from './types';
+import type { MenuNode } from '../../shared/api/generated/model';
+import type { MenuLeaf } from './types';
 
 export type MenuIndex = {
   tree: MenuNode[];

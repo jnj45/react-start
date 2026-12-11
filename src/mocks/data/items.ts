@@ -4,8 +4,7 @@
  * model(모델명)은 구매요청 샘플 품목을 만들 때만 쓰는 예시 값이다.
  * 품목검색 결과에는 포함하지 않는다 (모델명은 구매요청 품목에서 사용자가 입력).
  */
-import type { PurchaseRequestItem } from '../../features/purchase/request/types';
-import type { Item } from '../../features/master/item/types';
+import type { Item, PurchaseRequestItem } from '../../shared/api/generated/model';
 
 export type ItemSeed = Pick<
   PurchaseRequestItem,

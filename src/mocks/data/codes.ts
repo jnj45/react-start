@@ -6,7 +6,7 @@
  *   - 'N' : 더 이상 새로 쓰지 않는 코드 → 검색조건에는 안 나오지만,
  *           예전에 저장된 데이터가 이 코드를 갖고 있을 수 있으므로 그리드에서는 이름을 보여줘야 한다 (전체 조회)
  */
-import type { CodeItem } from '../../shared/api/codes';
+import type { CodeItem } from '../../shared/api/generated/model';
 
 export const codeGroups: Record<string, CodeItem[]> = {
   COMPANY: [

@@ -1,0 +1,4 @@
+# pnpm 설정. 의존성의 설치 스크립트(postinstall 등)는 기본 차단되며, 여기서 패키지별로 허용(true)/차단(false)을 명시한다.
+# esbuild(orval이 사용): 스크립트는 바이너리 확인용이라 실행하지 않아도 플랫폼별 패키지(@esbuild/*)로 동작한다.
+allowBuilds:
+  esbuild: false

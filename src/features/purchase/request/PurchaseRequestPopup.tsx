@@ -51,7 +51,6 @@ import { useCodeName } from '../../../shared/api/codes';
 import { getErrorMessage } from '../../../shared/api/client';
 import { useAuthStore } from '../../auth/authStore';
 import { ItemSearchPopup } from '../../master/item/ItemSearchPopup';
-import type { Item } from '../../master/item/types';
 import {
   usePurchaseRequestDetail,
   usePurchaseRequestItems,
@@ -70,12 +69,14 @@ import {
 } from './schema';
 import { usePurchaseRequestStore } from './store';
 import type {
-  PurchaseRequestDetail,
+  Item,
+  PurchaseRequestDetailResponse,
   PurchaseRequestItem,
-  PurchaseRequestItemRow,
   PurchaseRequestSaveRequest,
-  SaveAction,
-} from './types';
+  PurchaseRequestSaveRequestAction,
+  SaveItem,
+} from '../../../shared/api/generated/model';
+import type { PurchaseRequestItemRow } from './types';
 
 /** 모듈 store의 popup 값이 있으면 열린다 (props 없음). 열기는 목록 화면이 store의 openNew/openDetail로 한다 */
 export function PurchaseRequestPopup() {
@@ -165,7 +166,7 @@ function RequestReadOnly({ initialForm, items, notice }: ReadOnlyProps) {
 }
 
 /** 상세 응답 → 폼 값 (폼에 있는 필드만 골라 담는다) */
-function toForm(d: PurchaseRequestDetail): PurchaseRequestForm {
+function toForm(d: PurchaseRequestDetailResponse): PurchaseRequestForm {
   return {
     company: d.company,
     prName: d.prName,
@@ -197,7 +198,7 @@ function RegisterContent({ company }: { company: string }) {
 /* ───────────────────────── 입력 화면 (등록·수정 공통) ───────────────────────── */
 
 /** 그리드 행 → 저장 요청의 품목 (화면용 순번 seq와 구매진행상태는 서버가 정하므로 보내지 않음) */
-function toSaveItem(r: PurchaseRequestItemRow): PurchaseRequestSaveRequest['items'][number] {
+function toSaveItem(r: PurchaseRequestItemRow): SaveItem {
   return {
     itemCode: r.itemCode,
     itemName: r.itemName,
@@ -253,10 +254,11 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
   const update = useUpdatePurchaseRequest(prNo ?? '');
   const saving = create.isPending || update.isPending;
   /** 어느 버튼으로 저장 중인지 (그 버튼에만 로딩 표시) */
-  const [savingAction, setSavingAction] = useState<SaveAction>();
+  const [savingAction, setSavingAction] = useState<PurchaseRequestSaveRequestAction>();
 
   /** 버튼 이름: 작성중으로 저장하는 버튼은 등록에서 [임시저장], 수정에서 [저장] */
-  const labelOf = (action: SaveAction) => (action === 'REQUEST' ? '구매요청' : isNew ? '임시저장' : '저장');
+  const labelOf = (action: PurchaseRequestSaveRequestAction) =>
+    action === 'REQUEST' ? '구매요청' : isNew ? '임시저장' : '저장';
 
   /** 품목검색에서 고른 품목 추가. 이미 있는 품목코드는 건너뛴다 */
   const addItems = (selected: Item[]) => {
@@ -317,12 +319,12 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
   };
 
   /** 저장 성공 문구 */
-  const successMessage = (action: SaveAction, savedNo: string) => {
+  const successMessage = (action: PurchaseRequestSaveRequestAction, savedNo: string) => {
     if (isNew) return `${labelOf(action)} 되었습니다. (구매요청번호: ${savedNo})`;
     return action === 'DRAFT' ? '저장되었습니다.' : '구매요청 되었습니다.';
   };
 
-  const onSave = (action: SaveAction) => {
+  const onSave = (action: PurchaseRequestSaveRequestAction) => {
     // 1) 입력 중인 셀 확정. 이번 클릭 처리에서는 state(items)가 아직 갱신 전이므로 반환값을 쓴다
     const rows = gridRef.current?.commit() ?? items;
 

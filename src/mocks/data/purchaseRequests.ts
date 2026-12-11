@@ -9,9 +9,9 @@ import dayjs from 'dayjs';
 import type {
   Attachment,
   PurchaseRequest,
-  PurchaseRequestDetail,
+  PurchaseRequestDetailResponse,
   PurchaseRequestItem,
-} from '../../features/purchase/request/types';
+} from '../../shared/api/generated/model';
 import { itemPool } from './items';
 
 // 구매요청 15건. [상태, 품목구분, 요청구분, 결재상태, 구매요청명, 요청부서, 구매요청자, 구매담당자(접수 전이면 '')]
@@ -92,7 +92,7 @@ const attachmentsByNo: Record<number, Attachment[]> = {
 
 // 화면에는 최신순(15번 → 1번)으로 보이도록 뒤집는다.
 // 목록 API도 이 상세 데이터를 그대로 쓴다 (목록 화면은 필요한 필드만 사용).
-export const purchaseRequestDetails: PurchaseRequestDetail[] = seeds
+export const purchaseRequestDetails: PurchaseRequestDetailResponse[] = seeds
   .map(([prStatus, itemType, reqType, approvalStatus, prName, reqDept, requester, buyer], i) => {
     const no = i + 1;
     const isService = itemType === 'SERVICE';

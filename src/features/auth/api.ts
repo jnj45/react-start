@@ -7,22 +7,31 @@
  *   mutationFn에 실제 API 함수를, onSuccess/onError에 결과 처리를 넣는다.
  * - 화면 컴포넌트는 axios를 직접 부르지 않고 이 파일의 Hook을 사용한다.
  *
+ * [자동 생성 API 함수] authLogin·authVerifyOtp 같은 호출 함수와 요청 타입은 백엔드 명세에서 orval이 만든다
+ *   (shared/api/generated, 설정은 orval.config.ts). 각 모듈의 api.ts는 그 함수로 Hook을 만드는 곳이다.
+ *
  * [커스텀 Hook]
  * - "use"로 시작하는 일반 함수 안에서 다른 Hook들을 조합한 것. 로직을 여러 화면에서 재사용할 수 있다.
  * - 커스텀 Hook도 Hook 규칙(LoginPage.tsx 상단)을 그대로 따른다.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { apiClient } from '../../shared/api/client';
+import { authLogin, authLogout, authVerifyOtp } from '../../shared/api/generated/endpoints';
+import type { LoginRequest, OtpVerifyRequest } from '../../shared/api/generated/model';
 import { useAuthStore } from './authStore';
 import { useTabStore } from '../../app/menu/tabStore';
-import type { AuthSuccess, LoginRequest, LoginResponse, OtpVerifyRequest } from './types';
+import type { AuthSuccess, LoginResult } from './types';
 
-/** API 호출 함수 모음. post<응답타입>(경로, 요청본문) → axios 응답의 data만 꺼내서 반환 */
+/**
+ * 로그인 API. 생성된 응답 타입(LoginResponse, 필드가 모두 선택)을 status로 구별되는 LoginResult로 바꿔 돌려준다.
+ * [as 타입 단언] 실행 시 값은 그대로 두고 TypeScript에게 "이 값은 이 타입"이라고 알려 준다.
+ *   status별 필드 규칙은 서버가 보장하므로(types.ts 상단) 여기서만 단언하고, 화면은 좁혀진 타입을 쓴다.
+ */
 export const authApi = {
-  login: (body: LoginRequest) => apiClient.post<LoginResponse>('/auth/login', body).then((r) => r.data),
-  verifyOtp: (body: OtpVerifyRequest) => apiClient.post<AuthSuccess>('/auth/otp/verify', body).then((r) => r.data),
-  logout: () => apiClient.post<void>('/auth/logout'),
+  login: (body: LoginRequest) => authLogin(body).then((res) => res as LoginResult),
+  // OTP 인증 성공 응답은 항상 status 'OK' (실패는 400·401·410 오류로 온다)
+  verifyOtp: (body: OtpVerifyRequest) => authVerifyOtp(body).then((res) => res as AuthSuccess),
+  logout: () => authLogout(),
 };
 
 /**

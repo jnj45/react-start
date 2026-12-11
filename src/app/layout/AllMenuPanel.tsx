@@ -7,7 +7,7 @@ import { Collapse, Empty, Input } from 'antd';
 import { DownOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import { filterMenuTree } from '../menu/menuIndex';
 import { useMdi } from '../menu/useMdi';
-import type { MenuNode } from '../menu/types';
+import type { MenuNode } from '../../shared/api/generated/model';
 import { LnbPanel } from './LnbPanel';
 
 export function AllMenuPanel({ onClose }: { onClose: () => void }) {

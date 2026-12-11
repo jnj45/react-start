@@ -1,0 +1,1787 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "react-start API",
+    "description": "사내 B2B 업무 시스템 백엔드 API. **이 문서가 프론트·백엔드가 맞추는 API 명세의 기준입니다.**\n\n### 호출해 보기 (로컬)\n1. **인증 › POST /auth/login** 을 펼쳐 *Try it out* → `{\"userId\": \"user1\", \"password\": \"1111\"}` 로 실행 (user1은 OTP 없음)\n2. 응답의 `accessToken` 값을 복사해 오른쪽 위 **Authorize** 에 붙여넣기\n3. 다른 API를 *Try it out* 으로 호출\n\n### 공통 규칙\n- 오류 응답 본문은 항상 `{ \"message\": \"...\" }` 입니다. message는 화면에 그대로 보여 주는 한국어 문장입니다.\n- **401**: 토큰이 없거나 만료됨 → 로그인 화면으로 이동. 액세스 토큰 유효시간은 8시간이고 갱신 토큰은 없습니다.\n- 날짜는 `'YYYY-MM-DD'` 문자열이고, 값이 없으면 `''`(빈 문자열)입니다.\n- 금액·수량은 소수가 있을 수 있는 숫자입니다.\n- 코드 필드(prStatus 등)는 공통코드 값만 보냅니다. 코드명은 **GET /codes/{groupCode}** 로 받아 화면에서 바꿔 표시합니다.\n",
+    "version": "v1"
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "인증",
+      "description": "로그인(아이디·비밀번호 → 필요하면 OTP 2단계), 내 정보, 로그아웃"
+    },
+    {
+      "name": "메뉴·즐겨찾기",
+      "description": "로그인 사용자의 권한별 메뉴 트리와 즐겨찾기"
+    },
+    {
+      "name": "공통코드",
+      "description": "업무 데이터의 코드 필드에는 코드값만 오므로, 화면은 이 API로 코드명을 받아 바꿔 표시한다"
+    },
+    {
+      "name": "그리드 개인화",
+      "description": "사용자별 그리드 컬럼 순서·너비·표시 여부"
+    },
+    {
+      "name": "품목",
+      "description": "품목 마스터 (품목검색 공통팝업)"
+    },
+    {
+      "name": "구매요청",
+      "description": "구매요청 조회·등록·수정"
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "로그인 1단계: 아이디·비밀번호",
+        "description": "응답 `status`에 따라 다음 단계가 달라집니다.\n- `OK`: 로그인 완료 → `accessToken`, `user` (신뢰 기기 토큰이 유효하면 OTP를 생략하고 바로 OK)\n- `OTP_REQUIRED`: `otpToken`으로 **POST /auth/otp/verify** 호출\n- `OTP_SETUP_REQUIRED`: `setup.otpauthUrl`을 QR 코드로 보여 OTP 앱에 등록한 뒤 **POST /auth/otp/verify** 호출\n",
+        "operationId": "authLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "아이디·비밀번호 미입력",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "아이디 또는 비밀번호가 올바르지 않음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "로그아웃",
+        "description": "서버에서 할 일은 없습니다. 프론트가 보관한 토큰을 지우면 로그아웃이 끝납니다.",
+        "operationId": "authLogout",
+        "responses": {
+          "204": {
+            "description": "성공 (본문 없음)"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "내 정보",
+        "description": "현재 토큰의 사용자 정보. 화면을 새로고침했을 때 로그인 상태를 되살리는 데 쓴다.",
+        "operationId": "authFindMe",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "인증"
+        ],
+        "summary": "로그인 2단계: OTP 인증번호",
+        "description": "성공하면 `status: OK`와 `accessToken`을 받습니다.\n`rememberDevice: true`로 보내면 `trustedDeviceToken`도 받으므로, 브라우저에 보관했다가 다음 로그인 요청에 보냅니다.\n",
+        "operationId": "authVerifyOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OtpVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "인증번호 미입력·6자리 숫자 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증번호 불일치(남은 횟수 안내) 또는 인증 시간 만료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/codes/{groupCode}": {
+      "get": {
+        "tags": [
+          "공통코드"
+        ],
+        "summary": "그룹별 공통코드",
+        "description": "`useYn` 없이 호출하면 전체(그리드 표시용), `useYn=Y`면 사용 중인 코드만(검색조건·입력 콤보용)",
+        "operationId": "findCodes",
+        "parameters": [
+          {
+            "name": "groupCode",
+            "in": "path",
+            "description": "코드그룹 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "PR_STATUS"
+          },
+          {
+            "name": "useYn",
+            "in": "query",
+            "description": "Y면 사용 중인 코드만. 생략하면 전체",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Y"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CodeItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 코드그룹",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites": {
+      "get": {
+        "tags": [
+          "메뉴·즐겨찾기"
+        ],
+        "summary": "즐겨찾기 목록",
+        "description": "즐겨찾기한 화면 메뉴의 menuId 목록",
+        "operationId": "menuFindFavorites",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites/{menuId}": {
+      "put": {
+        "tags": [
+          "메뉴·즐겨찾기"
+        ],
+        "summary": "즐겨찾기 등록",
+        "operationId": "menuAddFavorite",
+        "parameters": [
+          {
+            "name": "menuId",
+            "in": "path",
+            "description": "화면 메뉴 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "purchase.request.register"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "성공 (본문 없음)"
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 메뉴이거나 권한이 없는 메뉴",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "메뉴·즐겨찾기"
+        ],
+        "summary": "즐겨찾기 해제",
+        "operationId": "menuRemoveFavorite",
+        "parameters": [
+          {
+            "name": "menuId",
+            "in": "path",
+            "description": "화면 메뉴 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "purchase.request.register"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "성공 (본문 없음)"
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/grid-settings/{gridId}": {
+      "get": {
+        "tags": [
+          "그리드 개인화"
+        ],
+        "summary": "그리드 설정 조회",
+        "description": "저장된 설정 `{ \"layout\": [...] }`. 저장한 적이 없으면 `null`",
+        "operationId": "findGridSetting",
+        "parameters": [
+          {
+            "name": "gridId",
+            "in": "path",
+            "description": "그리드 ID (화면 안에서 고유)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "purchase.request.register.list"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "그리드 개인화"
+        ],
+        "summary": "그리드 설정 저장",
+        "description": "본문 `{ \"layout\": [...] }` (그리드 레이아웃 배열). 기존 설정을 덮어쓴다.",
+        "operationId": "gridSettingSave",
+        "parameters": [
+          {
+            "name": "gridId",
+            "in": "path",
+            "description": "그리드 ID (화면 안에서 고유)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "purchase.request.register.list"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonNode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "성공 (본문 없음)"
+          },
+          "400": {
+            "description": "layout이 배열이 아니거나 gridId가 너무 김",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "그리드 개인화"
+        ],
+        "summary": "그리드 설정 초기화",
+        "description": "저장된 설정을 지운다. 이후 조회하면 `null`",
+        "operationId": "gridSettingReset",
+        "parameters": [
+          {
+            "name": "gridId",
+            "in": "path",
+            "description": "그리드 ID (화면 안에서 고유)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "purchase.request.register.list"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "성공 (본문 없음)"
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "tags": [
+          "품목"
+        ],
+        "summary": "품목 검색",
+        "description": "품목코드·품목명 부분 일치(대소문자 무시). 조건이 모두 비어 있으면 전체",
+        "operationId": "itemSearch",
+        "parameters": [
+          {
+            "name": "itemCode",
+            "in": "query",
+            "description": "품목코드 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "품목코드 (부분 일치)"
+            }
+          },
+          {
+            "name": "itemName",
+            "in": "query",
+            "description": "품목명 (부분 일치, 대소문자 무시)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "품목명 (부분 일치, 대소문자 무시)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Item"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menus": {
+      "get": {
+        "tags": [
+          "메뉴·즐겨찾기"
+        ],
+        "summary": "메뉴 트리",
+        "description": "로그인 사용자의 권한(ADMIN/USER)으로 볼 수 있는 메뉴만. 그룹 메뉴는 `children`, 화면 메뉴는 `path`만 가진다.",
+        "operationId": "findMenus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuNode"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase-requests": {
+      "get": {
+        "tags": [
+          "구매요청"
+        ],
+        "summary": "구매요청 목록",
+        "description": "구매요청일자 `reqDateFrom`~`reqDateTo`는 필수이고 1년 이내로만 조회할 수 있습니다.\n코드 조건은 값이 있으면 일치, 빈 값이면 전체. 문자 조건은 부분 일치(대소문자 무시).\n",
+        "operationId": "purchaseRequestSearch",
+        "parameters": [
+          {
+            "name": "reqDateFrom",
+            "in": "query",
+            "description": "구매요청일자 시작 YYYY-MM-DD",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "구매요청일자 시작 YYYY-MM-DD",
+              "example": "2026-12-01"
+            },
+            "example": "2026-12-01"
+          },
+          {
+            "name": "reqDateTo",
+            "in": "query",
+            "description": "구매요청일자 끝 YYYY-MM-DD (시작일부터 1년 이내)",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "구매요청일자 끝 YYYY-MM-DD (시작일부터 1년 이내)",
+              "example": "2026-12-31"
+            },
+            "example": "2026-12-31"
+          },
+          {
+            "name": "company",
+            "in": "query",
+            "description": "회사 (공통코드 COMPANY). 빈 값이면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "회사 (공통코드 COMPANY). 빈 값이면 전체"
+            }
+          },
+          {
+            "name": "prStatus",
+            "in": "query",
+            "description": "구매요청상태 (공통코드 PR_STATUS). 빈 값이면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "구매요청상태 (공통코드 PR_STATUS). 빈 값이면 전체"
+            }
+          },
+          {
+            "name": "itemType",
+            "in": "query",
+            "description": "품목구분 (공통코드 ITEM_TYPE). 빈 값이면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "품목구분 (공통코드 ITEM_TYPE). 빈 값이면 전체"
+            }
+          },
+          {
+            "name": "reqType",
+            "in": "query",
+            "description": "요청구분 (공통코드 REQ_TYPE). 빈 값이면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "요청구분 (공통코드 REQ_TYPE). 빈 값이면 전체"
+            }
+          },
+          {
+            "name": "approvalStatus",
+            "in": "query",
+            "description": "결재상태 (공통코드 APPROVAL_STATUS). 빈 값이면 전체",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "결재상태 (공통코드 APPROVAL_STATUS). 빈 값이면 전체"
+            }
+          },
+          {
+            "name": "requester",
+            "in": "query",
+            "description": "구매요청자명 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "구매요청자명 (부분 일치)"
+            }
+          },
+          {
+            "name": "reqDept",
+            "in": "query",
+            "description": "요청부서명 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "요청부서명 (부분 일치)"
+            }
+          },
+          {
+            "name": "buyer",
+            "in": "query",
+            "description": "구매담당자명 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "구매담당자명 (부분 일치)"
+            }
+          },
+          {
+            "name": "prNo",
+            "in": "query",
+            "description": "구매요청번호 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "구매요청번호 (부분 일치)"
+            }
+          },
+          {
+            "name": "prName",
+            "in": "query",
+            "description": "구매요청명 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "구매요청명 (부분 일치)"
+            }
+          },
+          {
+            "name": "itemName",
+            "in": "query",
+            "description": "품목명. 품목 중 하나라도 포함하면 조회 (부분 일치)",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "품목명. 품목 중 하나라도 포함하면 조회 (부분 일치)"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseRequest"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "구매요청일자 누락, 시작일 > 종료일, 1년 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "구매요청"
+        ],
+        "summary": "구매요청 등록",
+        "description": "`action`이 `DRAFT`면 작성중, `REQUEST`면 구매요청 상태로 저장합니다.\n구매요청번호는 서버가 새로 매기고, 구매요청자·요청부서는 로그인 사용자, 구매요청일자는 오늘로 서버가 정합니다.\n",
+        "operationId": "purchaseRequestCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestSaveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "필수값·날짜·품목 검증 실패 (사유는 message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase-requests/{prNo}": {
+      "get": {
+        "tags": [
+          "구매요청"
+        ],
+        "summary": "구매요청 상세",
+        "description": "헤더와 첨부파일 목록. 품목은 **GET /purchase-requests/{prNo}/items**",
+        "operationId": "purchaseRequestFindDetail",
+        "parameters": [
+          {
+            "name": "prNo",
+            "in": "path",
+            "description": "구매요청번호",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "PR2026120001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 구매요청번호",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "구매요청"
+        ],
+        "summary": "구매요청 수정 (작성중 건)",
+        "description": "본인이 작성한 **작성중** 건만 수정할 수 있습니다. 품목은 보낸 목록으로 모두 바뀝니다.\n회사(`company`)는 바꿀 수 없어 보내도 무시합니다.\n",
+        "operationId": "purchaseRequestUpdate",
+        "parameters": [
+          {
+            "name": "prNo",
+            "in": "path",
+            "description": "구매요청번호",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "PR2026120001"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseRequestSaveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "필수값·날짜·품목 검증 실패 (사유는 message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "본인이 작성한 구매요청이 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 구매요청번호",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "작성중 상태가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase-requests/{prNo}/items": {
+      "get": {
+        "tags": [
+          "구매요청"
+        ],
+        "summary": "구매요청 품목 목록",
+        "description": "순번 순. 없는 구매요청번호면 빈 배열",
+        "operationId": "purchaseRequestFindItems",
+        "parameters": [
+          {
+            "name": "prNo",
+            "in": "path",
+            "description": "구매요청번호",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "PR2026120001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PurchaseRequestItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Attachment": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "description": "파일 ID"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "파일명"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "파일 크기 (byte)"
+          }
+        },
+        "required": [
+          "fileId",
+          "fileName",
+          "size"
+        ]
+      },
+      "AuthUser": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "아이디",
+            "example": "user1"
+          },
+          "userName": {
+            "type": "string",
+            "description": "이름",
+            "example": "홍길동"
+          },
+          "role": {
+            "type": "string",
+            "description": "권한",
+            "enum": [
+              "ADMIN",
+              "USER"
+            ]
+          },
+          "deptName": {
+            "type": "string",
+            "description": "부서명"
+          }
+        },
+        "required": [
+          "deptName",
+          "role",
+          "userId",
+          "userName"
+        ]
+      },
+      "CodeItem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "코드값",
+            "example": "DRAFT"
+          },
+          "name": {
+            "type": "string",
+            "description": "코드명",
+            "example": "작성중"
+          },
+          "useYn": {
+            "type": "string",
+            "description": "사용여부. N은 새로 선택할 수 없지만 기존 데이터 표시에는 필요",
+            "enum": [
+              "Y",
+              "N"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "useYn"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "오류 응답",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "화면에 그대로 보여 줄 오류 메시지",
+            "example": "구매요청을 찾을 수 없습니다."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "itemCode": {
+            "type": "string",
+            "description": "품목코드",
+            "example": "001019"
+          },
+          "itemName": {
+            "type": "string",
+            "description": "품목명",
+            "example": "종합 건축 공사"
+          },
+          "spec": {
+            "type": "string",
+            "description": "규격"
+          },
+          "reqUnit": {
+            "type": "string",
+            "description": "신청단위"
+          },
+          "orderUnit": {
+            "type": "string",
+            "description": "발주단위"
+          },
+          "minOrderQty": {
+            "type": "number",
+            "description": "최소발주수량"
+          },
+          "orderConvQty": {
+            "type": "number",
+            "description": "발주환산수량 (신청단위 1개가 발주단위로 몇 개인지)"
+          }
+        },
+        "required": [
+          "itemCode",
+          "itemName",
+          "minOrderQty",
+          "orderConvQty",
+          "orderUnit",
+          "reqUnit",
+          "spec"
+        ]
+      },
+      "JsonNode": {},
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "아이디",
+            "example": "user1",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "description": "비밀번호",
+            "example": "1111",
+            "minLength": 1
+          },
+          "trustedDeviceToken": {
+            "type": "string",
+            "description": "신뢰 기기 토큰. 이전 OTP 인증 때 \"30일간 OTP 생략\"으로 받은 값이 있으면 보낸다"
+          }
+        },
+        "required": [
+          "password",
+          "userId"
+        ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "description": "로그인 결과. status에 따라 채워지는 필드가 다르고, 값이 없는 필드는 JSON에서 빠진다",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "OK: 로그인 완료 / OTP_REQUIRED: OTP 입력 필요 / OTP_SETUP_REQUIRED: OTP 앱 등록 후 입력",
+            "enum": [
+              "OK",
+              "OTP_REQUIRED",
+              "OTP_SETUP_REQUIRED"
+            ]
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "[OK] JWT 액세스 토큰 (8시간). 이후 요청 헤더에 Authorization: Bearer <토큰>"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser",
+            "description": "[OK] 로그인 사용자"
+          },
+          "trustedDeviceToken": {
+            "type": "string",
+            "description": "[OK] 신뢰 기기 토큰 (OTP 인증 때 rememberDevice=true였으면). 다음 로그인 요청에 보낸다"
+          },
+          "otpToken": {
+            "type": "string",
+            "description": "[OTP_REQUIRED, OTP_SETUP_REQUIRED] OTP 단계 임시 토큰. POST /auth/otp/verify 에 보낸다 (5분 유효)"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/OtpSetup",
+            "description": "[OTP_SETUP_REQUIRED] OTP 앱 등록 정보"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MenuNode": {
+        "type": "object",
+        "description": "메뉴 트리 노드. 그룹 메뉴는 children만, 화면 메뉴는 path만 가진다",
+        "properties": {
+          "menuId": {
+            "type": "string",
+            "description": "메뉴 ID",
+            "example": "purchase.request.register"
+          },
+          "menuName": {
+            "type": "string",
+            "description": "메뉴명"
+          },
+          "path": {
+            "type": "string",
+            "description": "화면 경로 (화면 메뉴만)"
+          },
+          "children": {
+            "type": "array",
+            "description": "하위 메뉴 (그룹 메뉴만)",
+            "items": {
+              "$ref": "#/components/schemas/MenuNode"
+            }
+          }
+        },
+        "required": [
+          "menuId",
+          "menuName"
+        ]
+      },
+      "OtpSetup": {
+        "type": "object",
+        "properties": {
+          "otpauthUrl": {
+            "type": "string",
+            "description": "QR 코드로 보여 줄 otpauth:// URL"
+          },
+          "secret": {
+            "type": "string",
+            "description": "QR 스캔이 안 될 때 OTP 앱에 직접 입력할 키"
+          }
+        },
+        "required": [
+          "otpauthUrl",
+          "secret"
+        ]
+      },
+      "OtpVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "otpToken": {
+            "type": "string",
+            "description": "로그인 1단계 응답의 otpToken",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "description": "OTP 앱에 표시된 6자리 인증번호",
+            "example": "123456",
+            "minLength": 1,
+            "pattern": "\\d{6}"
+          },
+          "rememberDevice": {
+            "type": "boolean",
+            "description": "true면 이 브라우저를 30일간 OTP 생략 기기로 등록 (응답에 trustedDeviceToken)"
+          }
+        },
+        "required": [
+          "code",
+          "otpToken"
+        ]
+      },
+      "PurchaseRequest": {
+        "type": "object",
+        "properties": {
+          "prNo": {
+            "type": "string",
+            "description": "구매요청번호",
+            "example": "PR2026120001"
+          },
+          "prStatus": {
+            "type": "string",
+            "description": "구매요청상태 (공통코드 PR_STATUS)",
+            "example": "DRAFT"
+          },
+          "itemType": {
+            "type": "string",
+            "description": "품목구분 (공통코드 ITEM_TYPE)",
+            "example": "GOODS"
+          },
+          "reqType": {
+            "type": "string",
+            "description": "요청구분 (공통코드 REQ_TYPE)",
+            "example": "REGULAR"
+          },
+          "prName": {
+            "type": "string",
+            "description": "구매요청명"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "납품기한 YYYY-MM-DD",
+            "example": "2026-12-31"
+          },
+          "contractStart": {
+            "type": "string",
+            "description": "계약 시작일 YYYY-MM-DD (단가계약만, 없으면 '')"
+          },
+          "contractEnd": {
+            "type": "string",
+            "description": "계약 종료일 YYYY-MM-DD (단가계약만, 없으면 '')"
+          },
+          "inOut": {
+            "type": "string",
+            "description": "내/외자 (공통코드 IN_OUT)",
+            "example": "DOMESTIC"
+          },
+          "reqDept": {
+            "type": "string",
+            "description": "요청부서명"
+          },
+          "requester": {
+            "type": "string",
+            "description": "구매요청자명"
+          },
+          "reqDate": {
+            "type": "string",
+            "description": "구매요청일자 YYYY-MM-DD",
+            "example": "2026-12-01"
+          },
+          "buyer": {
+            "type": "string",
+            "description": "구매담당자명 (없으면 '')"
+          },
+          "receiptDate": {
+            "type": "string",
+            "description": "접수일자 YYYY-MM-DD (없으면 '')"
+          },
+          "approvalStatus": {
+            "type": "string",
+            "description": "결재상태 (공통코드 APPROVAL_STATUS)",
+            "example": "NONE"
+          }
+        },
+        "required": [
+          "approvalStatus",
+          "buyer",
+          "contractEnd",
+          "contractStart",
+          "dueDate",
+          "inOut",
+          "itemType",
+          "prName",
+          "prNo",
+          "prStatus",
+          "receiptDate",
+          "reqDate",
+          "reqDept",
+          "reqType",
+          "requester"
+        ]
+      },
+      "PurchaseRequestDetailResponse": {
+        "type": "object",
+        "description": "구매요청 상세 + 첨부파일",
+        "properties": {
+          "prNo": {
+            "type": "string",
+            "description": "구매요청번호",
+            "example": "PR2026120001"
+          },
+          "prStatus": {
+            "type": "string",
+            "description": "구매요청상태 (공통코드 PR_STATUS)",
+            "example": "DRAFT"
+          },
+          "itemType": {
+            "type": "string",
+            "description": "품목구분 (공통코드 ITEM_TYPE)",
+            "example": "GOODS"
+          },
+          "reqType": {
+            "type": "string",
+            "description": "요청구분 (공통코드 REQ_TYPE)",
+            "example": "REGULAR"
+          },
+          "prName": {
+            "type": "string",
+            "description": "구매요청명"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "납품기한 YYYY-MM-DD",
+            "example": "2026-12-31"
+          },
+          "contractStart": {
+            "type": "string",
+            "description": "계약 시작일 YYYY-MM-DD (단가계약만, 없으면 '')"
+          },
+          "contractEnd": {
+            "type": "string",
+            "description": "계약 종료일 YYYY-MM-DD (단가계약만, 없으면 '')"
+          },
+          "inOut": {
+            "type": "string",
+            "description": "내/외자 (공통코드 IN_OUT)",
+            "example": "DOMESTIC"
+          },
+          "reqDept": {
+            "type": "string",
+            "description": "요청부서명"
+          },
+          "requester": {
+            "type": "string",
+            "description": "구매요청자명"
+          },
+          "reqDate": {
+            "type": "string",
+            "description": "구매요청일자 YYYY-MM-DD",
+            "example": "2026-12-01"
+          },
+          "buyer": {
+            "type": "string",
+            "description": "구매담당자명 (없으면 '')"
+          },
+          "receiptDate": {
+            "type": "string",
+            "description": "접수일자 YYYY-MM-DD (없으면 '')"
+          },
+          "approvalStatus": {
+            "type": "string",
+            "description": "결재상태 (공통코드 APPROVAL_STATUS)",
+            "example": "NONE"
+          },
+          "requesterId": {
+            "type": "string",
+            "description": "구매요청자 아이디. 작성중 건은 이 사용자만 수정할 수 있다"
+          },
+          "company": {
+            "type": "string",
+            "description": "회사 (공통코드 COMPANY)",
+            "example": "ECBANK"
+          },
+          "contractType": {
+            "type": "string",
+            "description": "계약유형 (공통코드 CONTRACT_TYPE)",
+            "example": "GENERAL"
+          },
+          "currency": {
+            "type": "string",
+            "description": "예산 통화 (공통코드 CURRENCY)",
+            "example": "KRW"
+          },
+          "budget": {
+            "type": "number",
+            "description": "예산 금액"
+          },
+          "approvalNo": {
+            "type": "string",
+            "description": "결재번호 (상신 전이면 '')"
+          },
+          "remark": {
+            "type": "string",
+            "description": "비고"
+          },
+          "attachments": {
+            "type": "array",
+            "description": "첨부파일 목록",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          }
+        },
+        "required": [
+          "approvalNo",
+          "approvalStatus",
+          "attachments",
+          "budget",
+          "buyer",
+          "company",
+          "contractEnd",
+          "contractStart",
+          "contractType",
+          "currency",
+          "dueDate",
+          "inOut",
+          "itemType",
+          "prName",
+          "prNo",
+          "prStatus",
+          "receiptDate",
+          "remark",
+          "reqDate",
+          "reqDept",
+          "reqType",
+          "requester",
+          "requesterId"
+        ]
+      },
+      "PurchaseRequestItem": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int32",
+            "description": "순번 (1부터)",
+            "example": 1
+          },
+          "progressStatus": {
+            "type": "string",
+            "description": "구매진행상태 (코드가 아닌 표시용 이름)",
+            "example": "작성중"
+          },
+          "itemCode": {
+            "type": "string",
+            "description": "품목코드",
+            "example": "001019"
+          },
+          "itemName": {
+            "type": "string",
+            "description": "품목명"
+          },
+          "spec": {
+            "type": "string",
+            "description": "규격"
+          },
+          "reqUnit": {
+            "type": "string",
+            "description": "신청단위"
+          },
+          "orderUnit": {
+            "type": "string",
+            "description": "발주단위"
+          },
+          "minOrderQty": {
+            "type": "number",
+            "description": "최소발주수량"
+          },
+          "orderConvQty": {
+            "type": "number",
+            "description": "발주환산수량"
+          },
+          "qty": {
+            "type": "number",
+            "description": "요청수량"
+          },
+          "deliveryPlace": {
+            "type": "string",
+            "description": "납품장소"
+          },
+          "model": {
+            "type": "string",
+            "description": "모델"
+          },
+          "remark": {
+            "type": "string",
+            "description": "비고"
+          }
+        },
+        "required": [
+          "deliveryPlace",
+          "itemCode",
+          "itemName",
+          "minOrderQty",
+          "model",
+          "orderConvQty",
+          "orderUnit",
+          "progressStatus",
+          "qty",
+          "remark",
+          "reqUnit",
+          "seq",
+          "spec"
+        ]
+      },
+      "PurchaseRequestSaveRequest": {
+        "type": "object",
+        "description": "구매요청 등록·수정 요청. 구매요청자·요청부서·구매요청일자는 서버가 로그인 정보와 오늘 날짜로 정한다",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "저장 구분: DRAFT(작성중으로 저장) / REQUEST(구매요청)",
+            "enum": [
+              "DRAFT",
+              "REQUEST"
+            ]
+          },
+          "company": {
+            "type": "string",
+            "description": "회사 (공통코드 COMPANY). 등록 때만 쓰이고 수정 때는 무시",
+            "example": "ECBANK"
+          },
+          "prName": {
+            "type": "string",
+            "description": "구매요청명",
+            "maxLength": 200
+          },
+          "itemType": {
+            "type": "string",
+            "description": "품목구분 (공통코드 ITEM_TYPE)",
+            "example": "GOODS"
+          },
+          "contractType": {
+            "type": "string",
+            "description": "계약유형 (공통코드 CONTRACT_TYPE). UNIT_PRICE(단가계약)면 계약기간 필수",
+            "example": "GENERAL"
+          },
+          "reqType": {
+            "type": "string",
+            "description": "요청구분 (공통코드 REQ_TYPE)",
+            "example": "REGULAR"
+          },
+          "inOut": {
+            "type": "string",
+            "description": "내/외자 (공통코드 IN_OUT)",
+            "example": "DOMESTIC"
+          },
+          "currency": {
+            "type": "string",
+            "description": "예산 통화 (공통코드 CURRENCY)",
+            "example": "KRW"
+          },
+          "budget": {
+            "type": "number",
+            "description": "예산 금액 (0 이상)",
+            "example": 1000000,
+            "minimum": 0
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "납품기한 YYYY-MM-DD (오늘 이후)",
+            "example": "2026-12-31"
+          },
+          "contractStart": {
+            "type": "string",
+            "description": "계약 시작일 YYYY-MM-DD. 단가계약이면 필수(오늘 이후), 아니면 무시"
+          },
+          "contractEnd": {
+            "type": "string",
+            "description": "계약 종료일 YYYY-MM-DD. 단가계약이면 필수(시작일 이후), 아니면 무시"
+          },
+          "reqDate": {
+            "type": "string",
+            "description": "보내도 무시한다 (서버가 오늘 날짜로 저장)"
+          },
+          "remark": {
+            "type": "string",
+            "description": "비고 (1,000 Byte 이내)"
+          },
+          "items": {
+            "type": "array",
+            "description": "구매요청품목 (1건 이상)",
+            "items": {
+              "$ref": "#/components/schemas/SaveItem"
+            }
+          }
+        },
+        "required": [
+          "action",
+          "budget",
+          "company",
+          "contractType",
+          "currency",
+          "dueDate",
+          "inOut",
+          "itemType",
+          "items",
+          "prName",
+          "reqType"
+        ]
+      },
+      "PurchaseRequestSaveResponse": {
+        "type": "object",
+        "properties": {
+          "prNo": {
+            "type": "string",
+            "description": "구매요청번호 (등록이면 서버가 새로 매긴 번호)",
+            "example": "PR2026120001"
+          }
+        },
+        "required": [
+          "prNo"
+        ]
+      },
+      "SaveItem": {
+        "type": "object",
+        "description": "저장할 구매요청품목. 순번·구매진행상태는 서버가 정한다",
+        "properties": {
+          "itemCode": {
+            "type": "string",
+            "description": "품목코드",
+            "example": "001019"
+          },
+          "itemName": {
+            "type": "string",
+            "description": "품목명"
+          },
+          "spec": {
+            "type": "string",
+            "description": "규격"
+          },
+          "reqUnit": {
+            "type": "string",
+            "description": "신청단위"
+          },
+          "orderUnit": {
+            "type": "string",
+            "description": "발주단위"
+          },
+          "minOrderQty": {
+            "type": "number",
+            "description": "최소발주수량 (없으면 0)"
+          },
+          "orderConvQty": {
+            "type": "number",
+            "description": "발주환산수량 (없으면 1)"
+          },
+          "qty": {
+            "type": "number",
+            "description": "요청수량 (0보다 커야 함)",
+            "example": 1
+          },
+          "deliveryPlace": {
+            "type": "string",
+            "description": "납품장소"
+          },
+          "model": {
+            "type": "string",
+            "description": "모델"
+          },
+          "remark": {
+            "type": "string",
+            "description": "비고"
+          }
+        },
+        "required": [
+          "deliveryPlace",
+          "itemCode",
+          "itemName",
+          "qty"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "description": "POST /auth/login 응답의 accessToken 값 (앞에 'Bearer '는 붙이지 않는다)",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

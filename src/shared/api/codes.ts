@@ -7,14 +7,9 @@
  *   useCodeGroups(['PR_STATUS', 'ITEM_TYPE'])     → 여러 코드그룹을 한 번에 (전체 코드)
  */
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { apiClient } from './client';
-
-export type CodeItem = {
-  code: string;
-  name: string;
-  /** 사용여부. 'N'은 새로 선택할 수는 없지만 기존 데이터 표시에는 필요 */
-  useYn: 'Y' | 'N';
-};
+import { findCodes } from './generated/endpoints';
+// CodeItem.useYn: 사용여부. 'N'은 새로 선택할 수는 없지만 기존 데이터 표시에는 필요
+import type { CodeItem } from './generated/model';
 
 type CodeOptions = { activeOnly?: boolean };
 
@@ -23,11 +18,9 @@ function codeQuery(groupCode: string, { activeOnly = false }: CodeOptions = {}) 
   return {
     // queryKey에 변수를 넣으면 조건별로 캐시가 따로 저장된다. (그룹 × 전체/사용중)
     queryKey: ['codes', groupCode, activeOnly ? 'Y' : 'ALL'],
-    queryFn: () =>
-      apiClient
-        // [Axios] params 객체는 쿼리스트링으로 바뀐다 → /codes/PR_STATUS?useYn=Y (undefined 값은 생략됨)
-        .get<CodeItem[]>(`/codes/${groupCode}`, { params: { useYn: activeOnly ? 'Y' : undefined } })
-        .then((r) => r.data),
+    // 생성 함수 findCodes(경로변수, 쿼리스트링): params 객체는 쿼리스트링으로 바뀐다
+    // → /codes/PR_STATUS?useYn=Y (undefined 값은 생략됨)
+    queryFn: () => findCodes(groupCode, { useYn: activeOnly ? 'Y' : undefined }),
     staleTime: Infinity, // 공통코드는 자주 바뀌지 않으므로 한 번 조회한 값을 계속 사용
   };
 }

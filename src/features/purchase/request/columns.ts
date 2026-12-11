@@ -3,7 +3,8 @@
  * 화면 컴포넌트에서 분리해 두면 열 추가·순서 변경 시 이 파일만 보면 된다.
  */
 import type { StdColumn } from '../../../shared/grid/StdGrid';
-import type { PurchaseRequest, PurchaseRequestItem, PurchaseRequestItemRow } from './types';
+import type { PurchaseRequest, PurchaseRequestItem } from '../../../shared/api/generated/model';
+import type { PurchaseRequestItemRow } from './types';
 
 /** 등록현황 목록. 앞 5개 열(상태~구매요청명)은 고정 */
 export const REQUEST_FIXED_COLS = 5;

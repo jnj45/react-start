@@ -5,7 +5,7 @@
  * menuId와 path는 영문 키를 이어 붙여 자동으로 만든다.
  *   ['purchase', 'request', 'register'] → menuId 'purchase.request.register', path '/purchase/request/register'
  */
-import type { MenuNode } from '../../app/menu/types';
+import type { MenuNode } from '../../shared/api/generated/model';
 
 // [키, 메뉴명, 하위메뉴?] 형태의 간단한 정의. 하위메뉴가 없으면 화면(말단) 메뉴다.
 type MenuDef = [key: string, name: string, children?: MenuDef[]];

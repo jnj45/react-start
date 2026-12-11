@@ -5,7 +5,8 @@
 
 ## 명령어 (패키지 매니저: pnpm 12, npm/yarn 사용 금지)
 - `pnpm dev` 개발 서버 · `pnpm build` 타입체크+빌드 · `pnpm lint` ESLint
-- 의존성 추가는 `pnpm add -E <pkg>@<ver>` (정확한 버전 고정), `pnpm-lock.yaml`을 커밋
+- 의존성 추가는 `pnpm add -E <pkg>@<ver>` (정확한 버전 고정), `pnpm-lock.yaml`을 커밋. 설치 스크립트 허용/차단은 `pnpm-workspace.yaml`의 `allowBuilds`
+- `pnpm api:fetch` 백엔드 OpenAPI 명세 → `openapi/api-docs.json` (백엔드 실행 필요) · `pnpm api:gen` 명세 → `src/shared/api/generated/` 코드 생성 (orval)
 
 ## 기술 스택
 | 영역 | 라이브러리 |
@@ -15,7 +16,7 @@
 | 그리드 | RealGrid2 + realgrid-react (상용, 라이선스 키 `VITE_REALGRID_LICENSE`) |
 | 라우팅 | React Router 8 (`react-router`에서 import) |
 | 상태 | TanStack Query 5 (서버 상태), Zustand 5 (전역 클라이언트 상태) |
-| 통신 | Axios + 공통 인터셉터 |
+| 통신 | Axios + 공통 인터셉터, orval(OpenAPI → 타입·호출 함수 생성) |
 | 폼/검증 | React Hook Form 7 + Zod 4 (+ @hookform/resolvers) |
 | 기타 | Day.js, i18next/react-i18next |
 | 품질 | ESLint + Prettier, Vitest + Testing Library, Playwright, MSW |
@@ -28,8 +29,10 @@ src/
     menu/     메뉴·즐겨찾기 API, 탭 스토어, URL↔탭 동기화(useMdi)
     page/     업무 화면 공통 제목 줄(PageHeader), 준비중 화면
   features/   업무 모듈별 화면·스키마·API (예: features/auth, features/purchase/request)
-  shared/     공통 컴포넌트(form, grid, page, popup, file)와 공통 CSS, api 클라이언트(client, codes), 유틸
+  shared/     공통 컴포넌트(form, grid, page, popup, file)와 공통 CSS, api 클라이언트(client, request, codes), 유틸
+    api/generated/  orval 자동 생성 (endpoints.ts 호출 함수, model/ 타입). 직접 수정 금지
   mocks/      MSW 핸들러(handlers/<모듈>.ts), 샘플데이터(data/<이름>.ts)
+openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scripts/ 명세 받기 스크립트 · orval.config.ts 생성 설정
 ```
 
 ### features 폴더·파일명 규칙
@@ -37,7 +40,7 @@ src/
 - 컴포넌트(`.tsx`): **도메인+역할 PascalCase, 파일명 = default/named export 컴포넌트명** (앱 전체 고유)
   - 화면 `XxxList.tsx`·`XxxPage.tsx`, 팝업 `XxxPopup.tsx` (예: `PurchaseRequestRegistList.tsx`, `PurchaseRequestPopup.tsx`)
 - 역할 파일(`.ts`): **접두어 없이 고정 이름** — 도메인은 폴더 경로가 나타냄
-  - `api.ts` 조회·저장 Hook · `schema.ts` Zod 스키마 · `types.ts` 타입 · `columns.ts` 그리드 열 정의 · `store.ts` 모듈 store
+  - `api.ts` 조회·저장 Hook · `schema.ts` Zod 스키마 · `types.ts` 화면 전용 타입(서버 타입은 생성 코드) · `columns.ts` 그리드 열 정의 · `store.ts` 모듈 store
   - 대신 **export 이름은 도메인 접두어로 고유하게** (`usePurchaseRequests`, `PurchaseRequestFormSchema`, `PurchaseRequestDetail`) → 자동 import·검색 충돌 방지
   - 파일이 커지면 그때 화면별로 분리(`api.ts` → `registApi.ts` 등)하거나 하위 폴더로 나눔
 - **업무 화면(`features/**`)에는 CSS 파일을 만들지 않음.** 모양은 공통 컴포넌트·`shared/**` CSS·CSS 변수로만 처리
@@ -62,7 +65,13 @@ src/
 ## API / 목(MSW)
 - 기본은 **백엔드 연결**(`.env.development`의 `VITE_USE_MOCK=false`): `vite.config.ts`의 프록시가 `/api`를 `localhost:8080`으로 전달. 백엔드는 `../react-start-be` (Spring Boot, MSW 핸들러와 같은 경로·형식)
 - 백엔드 없이 개발할 땐 `VITE_USE_MOCK=true` → 모든 API를 MSW로 처리 (개발 서버에서만, `msw/vite` 플러그인, 운영 빌드 제외). 새 API는 MSW 핸들러와 백엔드를 함께 맞춘다
-- 새 API = `features/<모듈>/api.ts`(호출, `shared/api/client.ts`의 `apiClient` 사용) + `mocks/handlers/<모듈>.ts`(핸들러, `handlers/index.ts`에 등록)
+- **API 명세의 기준은 백엔드**(springdoc, Swagger UI `localhost:8080/api/swagger-ui.html`). 프론트의 요청·응답 타입과 호출 함수는 orval로 생성
+  - 새 API·변경: 백엔드 작업 → `pnpm api:fetch` → `pnpm api:gen` → 명세·생성 코드 함께 커밋. 생성 코드(`shared/api/generated`)는 손으로 고치지 않음
+  - 호출 함수 이름 = 백엔드 operationId (예: `purchaseRequestSearch`), 타입 이름 = 백엔드 record (예: `PurchaseRequest`, 쿼리 파라미터는 `XxxParams`)
+  - 생성 함수는 `shared/api/request.ts`(mutator)를 거쳐 `apiClient`로 호출 → 토큰·401 처리 동일. `apiClient`를 직접 부르지 않음
+  - 서버 타입은 `shared/api/generated/model`에서 이름 그대로 import. 모듈 `types.ts`에는 화면 전용 타입(그리드 행, 팝업 대상 등)만 둔다
+  - 생성 타입이 화면에 불편하면 생성 타입을 바탕으로 좁힌 타입을 만들어 `api.ts`에서 변환 (예: `features/auth/types.ts`의 `LoginResult`)
+- 새 API = 생성 함수로 `features/<모듈>/api.ts`에 Hook 작성(queryKey·staleTime·무효화는 모듈이 관리) + `mocks/handlers/<모듈>.ts`(핸들러, `handlers/index.ts`에 등록, 생성 타입 사용)
 - 샘플 계정·데이터는 `mocks/data/*.ts`에서만 관리. 오류 응답 형식은 `{ message }`
 - 공통코드 `GET /codes/:groupCode`(`?useYn=Y`면 사용중 코드만). 데이터에는 코드값을 저장하고 화면에서 코드명으로 표시
   - 검색조건·입력 콤보: `FormCodeSelect`(사용여부 Y만) / 그리드: `StdColumn.codeGroup`(전체 코드, 편집 불가 콤보)

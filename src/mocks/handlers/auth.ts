@@ -21,7 +21,8 @@ import { delay, http, HttpResponse } from 'msw';
 import { mockUsers, toAuthUser, type MockUser } from '../data/users';
 import { loadOtpDb, saveOtpDb } from '../data/otp';
 import { findClockDrift, generateSecret, otpauthUrl, verifyTotp } from '../lib/totp';
-import type { AuthSuccess, LoginRequest, LoginResponse, OtpVerifyRequest } from '../../features/auth/types';
+import type { AuthSuccess } from '../../features/auth/types';
+import type { LoginRequest, LoginResponse, OtpVerifyRequest } from '../../shared/api/generated/model';
 
 const API = import.meta.env.VITE_API_BASE_URL;
 const TOKEN_PREFIX = 'mock-token.';

@@ -1,12 +1,17 @@
 /**
- * 인증 관련 API 데이터 타입 (서버와 주고받는 JSON의 모양)
+ * 인증 화면용 타입. 서버 요청·응답 타입(LoginRequest, LoginResponse, AuthUser 등)은
+ * 백엔드 명세에서 자동 생성된 shared/api/generated/model 을 그대로 쓴다 (orval.config.ts 참고).
  *
  * [TypeScript 문법]
  * - type 이름 = { 필드: 타입 }: 객체의 모양을 정의. 잘못된 필드 접근이나 오타를 컴파일 단계에서 잡아준다.
- * - 'ADMIN' | 'USER': 유니온 타입. 이 두 문자열 중 하나만 허용한다.
+ * - 'OK' | 'OTP_REQUIRED': 유니온 타입. 나열한 값 중 하나만 허용한다.
  * - 타입은 실행 코드가 아니므로 빌드 결과물에는 남지 않는다.
  * - [구별된 유니온] 여러 객체 타입을 |로 묶고 공통 필드(status)의 값으로 구별한다.
  *     if (res.status === 'OK') { res.accessToken ... }  ← 이 블록 안에서는 TS가 AuthSuccess로 좁혀 준다.
+ *
+ * [왜 생성 타입을 다시 정의하나] 생성된 LoginResponse는 status와 상관없이 모든 필드가 선택(?)이라
+ *   status가 'OK'여도 accessToken이 string | undefined 로 나온다. 서버 규칙(status별로 채워지는 필드)을
+ *   아래 LoginResult로 표현해 화면에서 undefined 확인 없이 쓰게 한다. 변환은 api.ts에서 한다.
  *
  * [로그인 흐름 — 구글 OTP 2차 인증]
  *   POST /auth/login (아이디·비밀번호)
@@ -15,22 +20,7 @@
  *     → status 'OTP_SETUP_REQUIRED'  : OTP 미등록 → QR 코드로 앱 등록 후 6자리 입력
  *   POST /auth/otp/verify (otpToken·6자리) → 'OK' 로그인 완료
  */
-export type UserRole = 'ADMIN' | 'USER';
-
-export type AuthUser = {
-  userId: string;
-  userName: string;
-  role: UserRole;
-  deptName: string;
-};
-
-/** POST /auth/login 요청 본문 */
-export type LoginRequest = {
-  userId: string;
-  password: string;
-  /** 이 브라우저가 "30일간 OTP 생략"으로 등록돼 있으면 그 토큰 (서버가 유효하면 OTP 생략) */
-  trustedDeviceToken?: string;
-};
+import type { AuthUser, OtpSetup } from '../../shared/api/generated/model';
 
 /** 로그인 완료 응답 */
 export type AuthSuccess = {
@@ -44,19 +34,8 @@ export type AuthSuccess = {
 /** OTP 2차 인증이 필요하다는 응답. otpToken: 1차 인증(비밀번호) 통과를 증명하는 임시 토큰(5분) */
 export type OtpChallenge =
   | { status: 'OTP_REQUIRED'; otpToken: string }
-  | {
-      status: 'OTP_SETUP_REQUIRED';
-      otpToken: string;
-      /** QR 코드 내용(otpauthUrl)과, QR 스캔이 안 될 때 앱에 직접 입력할 키(secret) */
-      setup: { otpauthUrl: string; secret: string };
-    };
+  /** setup: QR 코드 내용(otpauthUrl)과, QR 스캔이 안 될 때 앱에 직접 입력할 키(secret) */
+  | { status: 'OTP_SETUP_REQUIRED'; otpToken: string; setup: OtpSetup };
 
-/** POST /auth/login 응답 */
-export type LoginResponse = AuthSuccess | OtpChallenge;
-
-/** POST /auth/otp/verify 요청 본문 */
-export type OtpVerifyRequest = {
-  otpToken: string;
-  code: string;
-  rememberDevice: boolean;
-};
+/** POST /auth/login 응답을 status별로 구별한 타입 */
+export type LoginResult = AuthSuccess | OtpChallenge;

@@ -33,10 +33,11 @@ import { delay, http, HttpResponse } from 'msw';
 import { purchaseRequestDetails, purchaseRequestItems } from '../data/purchaseRequests';
 import { findUserByToken } from './auth';
 import type {
-  PurchaseRequestDetail,
+  PurchaseRequestDetailResponse,
   PurchaseRequestItem,
   PurchaseRequestSaveRequest,
-} from '../../features/purchase/request/types';
+  SaveItem,
+} from '../../shared/api/generated/model';
 
 const API = import.meta.env.VITE_API_BASE_URL;
 
@@ -54,20 +55,41 @@ function nextPrNo() {
   return `${prefix}${String(lastSeq + 1).padStart(4, '0')}`;
 }
 
+/**
+ * normalize 결과: 요청 본문에서 생략 가능한 필드(remark?, 품목 spec? 등)를 모두 채운 모양.
+ * [Required<T>] T의 선택 필드(?)를 모두 필수로 바꾼 타입
+ */
+type NormalizedSaveRequest = Required<Omit<PurchaseRequestSaveRequest, 'items'>> & { items: Required<SaveItem>[] };
+
 /** 요청 본문의 품목 → 저장할 품목 (순번 1부터, 구매진행상태는 action으로 결정) */
-function toItems(body: PurchaseRequestSaveRequest): PurchaseRequestItem[] {
+function toItems(body: NormalizedSaveRequest): PurchaseRequestItem[] {
   const progressStatus = body.action === 'DRAFT' ? '작성중' : '구매요청';
   return body.items.map((it, i) => ({ ...it, seq: i + 1, progressStatus }));
 }
 
-/** 서버가 정하는 값으로 바꾼다: 구매요청일자 = 오늘, 단가계약이 아니면 계약기간 비움 */
-function normalize(body: PurchaseRequestSaveRequest): PurchaseRequestSaveRequest {
+/**
+ * 서버가 정하는 값으로 바꾼다: 구매요청일자 = 오늘, 단가계약이 아니면 계약기간 비움,
+ * 생략된 선택 필드는 빈 값으로 (백엔드 PurchaseRequestService와 같은 규칙: 문자열 '', 최소발주수량 0, 발주환산수량 1)
+ */
+function normalize(body: PurchaseRequestSaveRequest): NormalizedSaveRequest {
   const isUnitPrice = body.contractType === 'UNIT_PRICE';
   return {
     ...body,
     reqDate: dayjs().format('YYYY-MM-DD'),
-    contractStart: isUnitPrice ? body.contractStart : '',
-    contractEnd: isUnitPrice ? body.contractEnd : '',
+    contractStart: isUnitPrice ? (body.contractStart ?? '') : '',
+    contractEnd: isUnitPrice ? (body.contractEnd ?? '') : '',
+    remark: body.remark ?? '',
+    // 기본값을 먼저 쓰고 ...it 으로 덮는다 → 요청에 있는 값은 그대로, 없는 필드만 기본값
+    items: (body.items ?? []).map((it) => ({
+      spec: '',
+      reqUnit: '',
+      orderUnit: '',
+      minOrderQty: 0,
+      orderConvQty: 1,
+      model: '',
+      remark: '',
+      ...it,
+    })),
   };
 }
 
@@ -152,7 +174,7 @@ export const purchaseHandlers = [
 
     const isDraft = body.action === 'DRAFT';
     const prNo = nextPrNo();
-    const detail: PurchaseRequestDetail = {
+    const detail: PurchaseRequestDetailResponse = {
       prNo,
       prStatus: isDraft ? 'DRAFT' : 'REQUESTED',
       company: body.company,

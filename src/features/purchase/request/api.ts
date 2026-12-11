@@ -1,16 +1,17 @@
 /**
  * 구매요청 API Hook (useQuery 사용법은 features/auth/api.ts 상단 참고)
+ * 호출 함수(purchaseRequestSearch 등)와 타입은 백엔드 명세에서 자동 생성된 것을 쓴다 (orval.config.ts)
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../../../shared/api/client';
+import {
+  purchaseRequestCreate,
+  purchaseRequestFindDetail,
+  purchaseRequestFindItems,
+  purchaseRequestSearch,
+  purchaseRequestUpdate,
+} from '../../../shared/api/generated/endpoints';
+import type { PurchaseRequestSaveRequest, PurchaseRequestSearchParams } from '../../../shared/api/generated/model';
 import type { PurchaseRequestSearch } from './schema';
-import type {
-  PurchaseRequest,
-  PurchaseRequestDetail,
-  PurchaseRequestItem,
-  PurchaseRequestSaveRequest,
-  PurchaseRequestSaveResponse,
-} from './types';
 
 /** 목록 조회 캐시 키. 같은 조건으로 다시 조회할 때도 쓴다 (store.ts의 search) */
 export const purchaseRequestListKey = (search: PurchaseRequestSearch) => ['purchase-requests', 'list', search];
@@ -26,9 +27,10 @@ export function usePurchaseRequests(search: PurchaseRequestSearch) {
       // 폼 값 → 쿼리스트링. 기간 배열은 From/To 두 값으로 나누고, 나머지는 그대로 보낸다.
       // [구조 분해 + 나머지] reqDate만 꺼내고 나머지 필드는 rest 객체로 모은다.
       const { reqDate, ...rest } = search;
-      // Axios params: 빈 문자열('전체')도 그대로 보내지만 서버(MSW)에서 빈 값은 조건 없음으로 처리한다.
-      const params = { ...rest, reqDateFrom: reqDate[0], reqDateTo: reqDate[1] };
-      return apiClient.get<PurchaseRequest[]>('/purchase-requests', { params }).then((r) => r.data);
+      // 빈 문자열('전체')도 그대로 보내지만 서버에서 빈 값은 조건 없음으로 처리한다.
+      // 타입을 PurchaseRequestSearchParams(생성 타입)로 적어 두면 서버 파라미터 이름과 다를 때 컴파일 오류가 난다
+      const params: PurchaseRequestSearchParams = { ...rest, reqDateFrom: reqDate[0], reqDateTo: reqDate[1] };
+      return purchaseRequestSearch(params);
     },
     // 새 조건으로 조회하는 동안 이전 결과를 계속 보여 준다 (그리드가 잠깐 비는 깜빡임 방지)
     placeholderData: keepPreviousData,
@@ -41,7 +43,8 @@ export function usePurchaseRequests(search: PurchaseRequestSearch) {
 export function usePurchaseRequestDetail(prNo: string | undefined) {
   return useQuery({
     queryKey: ['purchase-requests', prNo, 'detail'],
-    queryFn: () => apiClient.get<PurchaseRequestDetail>(`/purchase-requests/${prNo}`).then((r) => r.data),
+    // prNo!: [non-null 단언] enabled가 prNo 있을 때만 실행하므로 여기서는 undefined가 아니다
+    queryFn: () => purchaseRequestFindDetail(prNo!),
     enabled: !!prNo,
   });
 }
@@ -50,7 +53,7 @@ export function usePurchaseRequestDetail(prNo: string | undefined) {
 export function usePurchaseRequestItems(prNo: string | undefined) {
   return useQuery({
     queryKey: ['purchase-requests', prNo, 'items'],
-    queryFn: () => apiClient.get<PurchaseRequestItem[]>(`/purchase-requests/${prNo}/items`).then((r) => r.data),
+    queryFn: () => purchaseRequestFindItems(prNo!),
     enabled: !!prNo, // enabled가 false면 쿼리를 실행하지 않는다 (조건부 조회)
   });
 }
@@ -65,8 +68,7 @@ export function usePurchaseRequestItems(prNo: string | undefined) {
 export function useSavePurchaseRequest() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PurchaseRequestSaveRequest) =>
-      apiClient.post<PurchaseRequestSaveResponse>('/purchase-requests', body).then((r) => r.data),
+    mutationFn: (body: PurchaseRequestSaveRequest) => purchaseRequestCreate(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] }),
   });
 }
@@ -78,8 +80,7 @@ export function useSavePurchaseRequest() {
 export function useUpdatePurchaseRequest(prNo: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PurchaseRequestSaveRequest) =>
-      apiClient.put<PurchaseRequestSaveResponse>(`/purchase-requests/${prNo}`, body).then((r) => r.data),
+    mutationFn: (body: PurchaseRequestSaveRequest) => purchaseRequestUpdate(prNo, body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] }),
   });
 }

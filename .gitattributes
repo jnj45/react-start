@@ -1,2 +1,6 @@
 # 줄바꿈을 LF로 고정 (Windows autocrlf로 CRLF가 되면 Prettier 검사가 깨짐). 바이너리는 자동 감지
 * text=auto eol=lf
+
+# orval 자동 생성 코드·백엔드 명세 스냅샷: GitHub PR diff에서 기본 접힘 (pnpm api:fetch / api:gen 결과)
+src/shared/api/generated/** linguist-generated=true
+openapi/api-docs.json linguist-generated=true

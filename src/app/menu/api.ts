@@ -7,8 +7,14 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
-import { apiClient, getErrorMessage } from '../../shared/api/client';
-import type { MenuNode } from './types';
+import { getErrorMessage } from '../../shared/api/client';
+// 호출 함수는 백엔드 명세에서 자동 생성 (features/auth/api.ts 상단 참고)
+import {
+  findMenus,
+  menuAddFavorite,
+  menuFindFavorites,
+  menuRemoveFavorite,
+} from '../../shared/api/generated/endpoints';
 
 const MENUS_KEY = ['menus'];
 const FAVORITES_KEY = ['favorites'];
@@ -17,7 +23,7 @@ const FAVORITES_KEY = ['favorites'];
 export function useMenus() {
   return useQuery({
     queryKey: MENUS_KEY,
-    queryFn: () => apiClient.get<MenuNode[]>('/menus').then((r) => r.data),
+    queryFn: () => findMenus(),
     staleTime: Infinity, // 로그인 동안 메뉴는 바뀌지 않으므로 다시 조회하지 않음 (로그아웃 시 캐시 비움)
   });
 }
@@ -26,7 +32,7 @@ export function useMenus() {
 export function useFavorites() {
   return useQuery({
     queryKey: FAVORITES_KEY,
-    queryFn: () => apiClient.get<string[]>('/favorites').then((r) => r.data),
+    queryFn: () => menuFindFavorites(),
     staleTime: Infinity,
   });
 }
@@ -42,7 +48,7 @@ export function useToggleFavorite() {
 
   return useMutation({
     mutationFn: ({ menuId, favorite }: { menuId: string; favorite: boolean }) =>
-      favorite ? apiClient.put(`/favorites/${menuId}`) : apiClient.delete(`/favorites/${menuId}`),
+      favorite ? menuAddFavorite(menuId) : menuRemoveFavorite(menuId),
 
     onMutate: async ({ menuId, favorite }) => {
       await queryClient.cancelQueries({ queryKey: FAVORITES_KEY }); // 진행 중인 조회가 덮어쓰지 않게 취소

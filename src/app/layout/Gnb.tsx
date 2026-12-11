@@ -4,7 +4,7 @@
  * - 오른쪽 절반의 대메뉴는 드롭다운을 오른쪽 기준으로 붙여 화면 밖으로 나가지 않게 한다.
  */
 import { useState } from 'react';
-import type { MenuNode } from '../menu/types';
+import type { MenuNode } from '../../shared/api/generated/model';
 import { countMenuLines } from '../menu/menuIndex';
 import { useMdi } from '../menu/useMdi';
 

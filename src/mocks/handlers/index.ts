@@ -8,6 +8,7 @@ import { codeHandlers } from './codes';
 import { gridSettingsHandlers } from './gridSettings';
 import { itemHandlers } from './item';
 import { menuHandlers } from './menu';
+import { messageHandlers } from './message';
 import { purchaseHandlers } from './purchase';
 
 export const handlers = [
@@ -17,4 +18,5 @@ export const handlers = [
   ...gridSettingsHandlers,
   ...purchaseHandlers,
   ...itemHandlers,
+  ...messageHandlers,
 ];

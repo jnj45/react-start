@@ -5,12 +5,18 @@ import type {
   AuthUser,
   CodeItem,
   FindCodesParams,
+  FindMessageBundle200,
+  FindMessageBundleParams,
   Item,
   ItemSearchParams,
   JsonNode,
   LoginRequest,
   LoginResponse,
   MenuNode,
+  Message,
+  MessageSaveRequest,
+  MessageSaveResponse,
+  MessageSearchParams,
   OtpVerifyRequest,
   PurchaseRequest,
   PurchaseRequestDetailResponse,
@@ -163,6 +169,53 @@ export const findMenus = (options?: SecondParameter<typeof apiRequest<MenuNode[]
 };
 
 /**
+ * 메시지 코드·내용은 부분 일치(대소문자 무시), 빈 값이면 전체. 메시지 코드 → 언어 순
+ * @summary 메시지 목록
+ */
+export const messageSearch = (
+  params?: MessageSearchParams,
+  options?: SecondParameter<typeof apiRequest<Message[]>>,
+) => {
+  return apiRequest<Message[]>({ url: `/messages`, method: 'GET', params }, options);
+};
+
+/**
+ * 그리드의 신규 행과 수정 행을 한 번에 저장합니다. 행마다 `messageId`가 **없으면 등록**, **있으면 수정**합니다.
+ * 수정 행은 메시지 코드·언어도 바꿀 수 있습니다. 한 행이라도 실패하면 아무것도 저장하지 않습니다.
+ * 저장이 끝나면 메시지 캐시를 갱신합니다.
+ * @summary 메시지 저장 (신규·수정 행)
+ */
+export const messageSave = (
+  messageSaveRequest: MessageSaveRequest,
+  options?: SecondParameter<typeof apiRequest<MessageSaveResponse>>,
+) => {
+  return apiRequest<MessageSaveResponse>(
+    { url: `/messages`, method: 'POST', headers: { 'Content-Type': 'application/json' }, data: messageSaveRequest },
+    options,
+  );
+};
+
+/**
+ * 사용 중(`useYn = Y`)인 메시지를 `{ "메시지 코드": "내용" }` 형태로 돌려줍니다 (서버 캐시에서 응답).
+ * `{0}`, `{1}` 자리 표시는 화면에서 값으로 바꿉니다. 없는 언어면 빈 객체 `{}`.
+ * @summary 화면용 메시지 묶음
+ */
+export const findMessageBundle = (
+  params: FindMessageBundleParams,
+  options?: SecondParameter<typeof apiRequest<FindMessageBundle200>>,
+) => {
+  return apiRequest<FindMessageBundle200>({ url: `/messages/bundle`, method: 'GET', params }, options);
+};
+
+/**
+ * DB의 메시지를 지금 다시 읽어 서버 캐시를 바꿉니다. 저장 API(POST /messages)는 자동으로 갱신하므로 DB를 직접 고친 경우에 씁니다.
+ * @summary 메시지 캐시 갱신
+ */
+export const messageRefreshCache = (options?: SecondParameter<typeof apiRequest<void>>) => {
+  return apiRequest<void>({ url: `/messages/cache/refresh`, method: 'POST' }, options);
+};
+
+/**
  * 구매요청일자 `reqDateFrom`~`reqDateTo`는 필수이고 1년 이내로만 조회할 수 있습니다.
  * 코드 조건은 값이 있으면 일치, 빈 값이면 전체. 문자 조건은 부분 일치(대소문자 무시).
  * @summary 구매요청 목록
@@ -256,6 +309,10 @@ export type GridSettingSaveResult = NonNullable<Awaited<ReturnType<typeof gridSe
 export type GridSettingResetResult = NonNullable<Awaited<ReturnType<typeof gridSettingReset>>>;
 export type ItemSearchResult = NonNullable<Awaited<ReturnType<typeof itemSearch>>>;
 export type FindMenusResult = NonNullable<Awaited<ReturnType<typeof findMenus>>>;
+export type MessageSearchResult = NonNullable<Awaited<ReturnType<typeof messageSearch>>>;
+export type MessageSaveResult = NonNullable<Awaited<ReturnType<typeof messageSave>>>;
+export type FindMessageBundleResult = NonNullable<Awaited<ReturnType<typeof findMessageBundle>>>;
+export type MessageRefreshCacheResult = NonNullable<Awaited<ReturnType<typeof messageRefreshCache>>>;
 export type PurchaseRequestSearchResult = NonNullable<Awaited<ReturnType<typeof purchaseRequestSearch>>>;
 export type PurchaseRequestCreateResult = NonNullable<Awaited<ReturnType<typeof purchaseRequestCreate>>>;
 export type PurchaseRequestFindDetailResult = NonNullable<Awaited<ReturnType<typeof purchaseRequestFindDetail>>>;

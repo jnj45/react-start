@@ -215,6 +215,7 @@ export const allMenus: MenuNode[] = build([
           ['approval-doc', '결재문서관리'],
           ['i18n', '다국어관리'],
           ['manual', '매뉴얼관리'],
+          ['message', '메시지관리'],
         ],
       ],
       [

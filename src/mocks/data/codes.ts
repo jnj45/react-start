@@ -54,4 +54,8 @@ export const codeGroups: Record<string, CodeItem[]> = {
     { code: 'REJECTED', name: '반려', useYn: 'Y' },
     { code: 'RECALLED', name: '회수', useYn: 'N' },
   ],
+  LANGUAGE: [
+    { code: 'ko', name: '한국어', useYn: 'Y' },
+    { code: 'en', name: 'English', useYn: 'Y' },
+  ],
 };

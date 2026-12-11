@@ -13,4 +13,5 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 
 export const screens: Record<string, LazyExoticComponent<ComponentType>> = {
   'purchase.request.register': lazy(() => import('../features/purchase/request/PurchaseRequestRegistList')),
+  'system.basic.message': lazy(() => import('../features/system/message/MessageList')),
 };

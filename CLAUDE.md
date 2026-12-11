@@ -59,6 +59,7 @@ openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scrip
 - 폼 입력 컴포넌트는 `useId`로 라벨과 입력을 연결 (새 Form* 컴포넌트도 동일하게)
 - **팝업은 `shared/popup/StdPopup`만 사용**(모달 레이어, 타이틀바 [닫기]+업무버튼, 이동·크기조절, 기본 창의 80%·최소 1000x800). 상세 항목 표는 `shared/page/DetailTable`. 예시는 `PurchaseRequestPopup.tsx`(상세조회·수정·등록 겸용). 데이터를 받은 뒤 정해지는 타이틀바 버튼은 `StdPopupActions`로 붙임
 - 그리드 링크 열(`link: true`) 클릭은 `StdGrid`의 `onLinkClick`으로 처리
+- 행마다 입력 가능 열이 다르면 `StdColumn.editable`에 함수(`(row) => boolean`), 일부 행만 체크하려면 `StdGrid`의 `isRowCheckable`. 예시는 `features/system/message/MessageList.tsx`
 - 그리드 그룹 헤더(헤더 여러 줄)는 `StdGrid`의 `layout` prop(`StdLayoutItem[]`) 사용. 지정 시 layout에 넣은 열만 표시됨
 - **그리드 개인화**: `StdGrid`의 `gridId`(필수, `'<menuId>.<그리드 이름>'`, 앱 전체 고유·변경 금지)로 사용자별 열 너비·순서·숨김을 서버(`/grid-settings/:gridId`)에 자동 저장/복원. 숨김·초기화는 헤더 우클릭 메뉴. 그룹 `name`도 저장 키이므로 바꾸지 않음
 
@@ -74,7 +75,7 @@ openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scrip
 - 새 API = 생성 함수로 `features/<모듈>/api.ts`에 Hook 작성(queryKey·staleTime·무효화는 모듈이 관리) + `mocks/handlers/<모듈>.ts`(핸들러, `handlers/index.ts`에 등록, 생성 타입 사용)
 - 샘플 계정·데이터는 `mocks/data/*.ts`에서만 관리. 오류 응답 형식은 `{ message }`
 - 공통코드 `GET /codes/:groupCode`(`?useYn=Y`면 사용중 코드만). 데이터에는 코드값을 저장하고 화면에서 코드명으로 표시
-  - 검색조건·입력 콤보: `FormCodeSelect`(사용여부 Y만) / 그리드: `StdColumn.codeGroup`(전체 코드, 편집 불가 콤보)
+  - 검색조건·입력 콤보: `FormCodeSelect`(사용여부 Y만) / 그리드: `StdColumn.codeGroup`(전체 코드로 표시, `editable`이면 사용여부 Y 코드에서 선택). 공통코드가 아닌 고정 목록은 `StdColumn.options`
 - 샘플 계정: 관리자 `admin / 1111`(구글 OTP 사용), 일반현업 `user1 / 1111`(OTP 미사용)
 - 로그인 2단계 인증: `POST /auth/login` 응답 `status`가 `OK` / `OTP_REQUIRED` / `OTP_SETUP_REQUIRED`(QR 등록) → `POST /auth/otp/verify`. 흐름은 `features/auth/types.ts` 상단. 목 OTP 등록 정보는 localStorage `mockdb.otp`(지우면 재등록)
   - TOTP 검증은 반드시 백엔드에서 (목은 `mocks/lib/totp.ts`). 화면은 QR 표시·6자리 전달·신뢰 기기 토큰 보관만

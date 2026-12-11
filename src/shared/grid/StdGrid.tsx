@@ -23,10 +23,14 @@
  *   - 체크된 행 조회, 입력 중인 셀 확정, 셀 이동은 ref로 받은 StdGridHandle을 사용한다.
  *     예) const gridRef = useRef<StdGridHandle<Row>>(null);  <StdGrid ref={gridRef} ... />
  *         gridRef.current?.getCheckedRows()
+ *   - 행마다 입력 가능 여부가 다르면 editable에 함수를 준다. 예) editable: (row) => row.isNew (신규 행만 입력)
+ *   - 체크박스를 일부 행만 허용하려면 isRowCheckable을 준다. 예) isRowCheckable={(row) => row.isNew}
+ *   - 콤보 열(codeGroup / options)도 editable이면 드롭다운으로 고를 수 있다
  *   예시: features/purchase/request/PurchaseRequestPopup.tsx (등록 모드의 구매요청품목)
+ *         features/system/message/MessageList.tsx (신규 행·기존 행의 입력 가능 열이 다른 그리드)
  */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import RealGrid, { ValueType, type DataValues, type GridView } from 'realgrid';
+import RealGrid, { ValueType, type CellStyleCallback, type DataValues, type GridView } from 'realgrid';
 import { RealGridReact, RGDataColumn } from 'realgrid-react';
 import { Alert, Spin } from 'antd';
 import { useCodeGroups } from '../api/codes';
@@ -51,13 +55,25 @@ export type StdColumn<T> = {
   /**
    * 공통코드 콤보박스 열. 지정하면 셀 값(코드)을 코드명으로 표시한다. 예) 'RECEIVED' → '접수'
    * 사용여부와 관계없이 전체 코드를 조회한다 (사용 중지된 코드를 가진 옛 데이터도 이름이 보이도록).
+   * 기본은 표시 전용이고, editable을 함께 주면 사용 중(Y)인 코드 중에서 고를 수 있다.
    */
   codeGroup?: string;
-  /** 셀 입력 가능 (onRowsChange와 함께 사용). 입력 가능한 셀은 배경색으로 구분된다 */
-  editable?: boolean;
+  /**
+   * 고정 목록 콤보박스 열 (공통코드가 아닌 값). 셀 값(value)을 표시 이름(label)으로 보여 준다.
+   * 예) options: [{ value: 'Y', label: '사용' }, { value: 'N', label: '미사용' }]
+   */
+  options?: StdOption[];
+  /**
+   * 셀 입력 가능 (onRowsChange와 함께 사용). 입력 가능한 셀은 배경색으로 구분된다.
+   * 함수를 주면 행마다 판단한다. 예) (row) => row.messageId === null → 신규 행만 입력 가능
+   */
+  editable?: boolean | ((row: T) => boolean);
   /** 헤더에 필수 표시(*). 표시만 하며 검증은 Zod 스키마로 한다 */
   required?: boolean;
 };
+
+/** 고정 목록 콤보의 항목 (StdColumn.options) */
+export type StdOption = { value: string; label: string };
 
 /** ref로 그리드에 직접 명령할 때 쓰는 함수들 (아래 useImperativeHandle로 제공) */
 export type StdGridHandle<T> = {
@@ -95,6 +111,8 @@ type StdGridProps<T> = {
   fixedColCount?: number;
   /** 행 앞에 체크박스 열 표시 */
   checkBar?: boolean;
+  /** checkBar 사용 시 체크할 수 있는 행인지. 지정하지 않으면 모든 행을 체크할 수 있다 */
+  isRowCheckable?: (row: T) => boolean;
   /** 현재 행(포커스된 행)이 바뀔 때 호출 */
   onCurrentRowChange?: (row: T | undefined) => void;
   /** link: true 인 열의 셀을 클릭했을 때 호출 (행 데이터, 열 이름) */
@@ -108,6 +126,13 @@ type StdGridProps<T> = {
   ref?: Ref<StdGridHandle<T>>;
 };
 
+/** 열(셀)의 CSS 클래스: 정렬 + 링크 + 입력 가능(노란 배경) */
+function columnStyleName<T>(col: StdColumn<T>, editable: boolean) {
+  return [`rg-align-${col.align ?? 'center'}`, col.link ? 'rg-link' : '', editable ? 'rg-editable' : '']
+    .join(' ')
+    .trim();
+}
+
 export function StdGrid<T extends object>({
   gridId,
   columns,
@@ -116,6 +141,7 @@ export function StdGrid<T extends object>({
   height = 300,
   fixedColCount = 0,
   checkBar = false,
+  isRowCheckable,
   onCurrentRowChange,
   onLinkClick,
   onRowsChange,
@@ -127,9 +153,33 @@ export function StdGrid<T extends object>({
 
   // 그리드 이벤트 함수 안에서 항상 "최신" rows/열/콜백을 쓰기 위해 ref에 보관한다.
   // (렌더링 중에 ref를 바꾸면 안 되므로 useEffect에서 갱신)
-  const latest = useRef({ rows, columns, onCurrentRowChange, onLinkClick, onRowsChange });
+  const latest = useRef({ rows, columns, isRowCheckable, onCurrentRowChange, onLinkClick, onRowsChange });
   useEffect(() => {
-    latest.current = { rows, columns, onCurrentRowChange, onLinkClick, onRowsChange };
+    latest.current = { rows, columns, isRowCheckable, onCurrentRowChange, onLinkClick, onRowsChange };
+  });
+
+  /** 체크할 수 있는 행인지 (isRowCheckable이 없으면 모두 가능) */
+  const canCheck = (row: T | undefined) => !!row && (latest.current.isRowCheckable?.(row) ?? true);
+
+  // [행별 입력 가능 여부] editable이 함수인 열은 RealGrid가 셀을 그릴 때마다 이 콜백으로 묻는다.
+  //   반환한 editable·styleName이 그 셀에만 적용된다 (입력 불가 행은 노란 배경도 빠짐).
+  //   useState(() => 함수): 처음 한 번만 만든 같은 함수를 계속 쓴다 → 렌더링마다 열 설정이 바뀌지 않음.
+  //   안에서는 latest(ref)로 최신 열·행을 읽으므로 함수가 하나여도 항상 최신 값으로 판단한다.
+  const [cellStyleCallback] = useState(() => {
+    const callback: CellStyleCallback = (_grid, cell) => {
+      const col = latest.current.columns.find((c) => c.name === cell.dataColumn?.name);
+      if (typeof col?.editable !== 'function') return undefined;
+      const row = latest.current.rows[cell.item?.dataRow ?? -1];
+      const editable = !!row && col.editable(row);
+      return { editable, styleName: columnStyleName(col, editable) };
+    };
+    return callback;
+  });
+
+  // [체크 가능 여부] RealGrid는 행마다 체크 가능 상태를 저장해 두므로, 행이 바뀔 때마다 다시 계산시킨다.
+  //   checkableCallback(아래 gridProps)으로 판단 → applyCheckables()가 모든 행에 적용
+  useEffect(() => {
+    if (checkBar && isRowCheckable) (gridRef.current?.gridView as GridView | undefined)?.applyCheckables();
   });
 
   // [그리드에 넣을 행] 그리드가 고쳐서 올려 보낸 배열(emitted)이 다시 내려오면 그리드 데이터를 바꾸지 않는다.
@@ -167,7 +217,8 @@ export function StdGrid<T extends object>({
     getCheckedRows: () => {
       const view = gridRef.current?.gridView as GridView | undefined;
       // getCheckedRows(): 체크된 행의 dataRow 번호 배열 → 실제 행 데이터로 바꾼다
-      return (view?.getCheckedRows() ?? []).map((i) => latest.current.rows[i]).filter(Boolean);
+      // 체크할 수 없는 행은 혹시 체크되어 있어도 빼고 돌려준다
+      return (view?.getCheckedRows() ?? []).map((i) => latest.current.rows[i]).filter(canCheck);
     },
     commit: () => {
       // commit(true): 입력 중인 편집기 값을 확정 → onEditRowChanged → emitChange가 바로(동기) 실행된다
@@ -240,7 +291,15 @@ export function StdGrid<T extends object>({
             // 편집 가능한 열이 있을 때만 편집 허용. 행 추가·삭제는 키보드가 아니라 화면의 버튼으로만 한다
             edit: { editable: anyEditable, insertable: false, appendable: false, deletable: false },
             stateBar: { visible: false },
-            checkBar: { visible: checkBar },
+            // checkableCallback: false를 돌려준 행은 체크박스가 비활성. item.dataRow = rows 배열의 순번
+            // checkableOnly: 헤더의 전체 선택도 체크 가능한 행만 체크
+            checkBar: isRowCheckable
+              ? {
+                  visible: checkBar,
+                  checkableOnly: true,
+                  checkableCallback: (_ds, item) => canCheck(latest.current.rows[item?.dataRow ?? -1]),
+                }
+              : { visible: checkBar },
             footer: { visible: false },
           }}
           onCurrentRowChanged={(grid) => {
@@ -275,7 +334,14 @@ export function StdGrid<T extends object>({
           }}
         >
           {columns.map((col) => {
+            // 콤보 열의 목록: 공통코드(codeGroup) 또는 고정 목록(options)
+            //   표시(lookup)는 전체 코드로 하고(사용 중지된 코드도 이름이 보이게), 고르는 목록은 사용 중(Y)인 코드만
             const codes = col.codeGroup ? codeMap[col.codeGroup] : undefined;
+            const lookup = codes ? codes.map((c) => ({ value: c.code, label: c.name })) : col.options;
+            const pickable = codes
+              ? codes.filter((c) => c.useYn === 'Y').map((c) => ({ value: c.code, label: c.name }))
+              : col.options;
+            const perRow = typeof col.editable === 'function';
             return (
               // 목록을 렌더링할 때는 각 항목에 고유한 key를 줘야 React가 변경된 항목만 효율적으로 갱신한다.
               <RGDataColumn
@@ -294,28 +360,32 @@ export function StdGrid<T extends object>({
                     : { text: col.header }
                 }
                 width={col.width ?? DEFAULT_COLUMN_WIDTH}
-                styleName={[
-                  `rg-align-${col.align ?? 'center'}`,
-                  col.link ? 'rg-link' : '',
-                  col.editable ? 'rg-editable' : '',
-                ]
-                  .join(' ')
-                  .trim()}
+                // 행마다 다른 열(perRow)은 노란 배경을 셀 단위로 cellStyleCallback이 붙인다
+                styleName={columnStyleName(col, !perRow && !!col.editable)}
                 // 열 단위 입력 허용 (그리드 전체 editable이 true여도 이 값이 false인 열은 입력 불가)
+                // 행마다 다른 열은 열 단위로는 허용해 두고, 셀마다 styleCallback이 막는다
                 editable={!!col.editable}
+                styleCallback={perRow ? cellStyleCallback : undefined}
                 // 숫자 열 입력기는 숫자만 받는다
                 editor={col.editable && col.type === 'number' ? { type: 'number' } : undefined}
                 // 숫자 열은 천 단위 구분기호, 소수점 없이 표시 (지정하지 않으면 17.0 처럼 보임)
                 numberFormat={col.type === 'number' ? '#,##0' : undefined}
-                // [객체 펼치기] codes가 있을 때만 콤보박스 속성을 추가한다. (codes && {...})가 undefined면 아무것도 안 들어감
+                // [객체 펼치기] 콤보 열일 때만 콤보박스 속성을 추가한다. (lookup && {...})가 undefined면 아무것도 안 들어감
                 // RealGrid 룩업: values(실제 값)와 labels(표시 이름)를 같은 순서로 주고 lookupDisplay로 이름을 표시.
-                // editor dropdown = 콤보박스 편집기, editable: false = 편집 불가 (domainOnly: 목록 외 값 입력 금지)
-                {...(codes && {
+                // editor dropdown = 콤보박스 편집기 (domainOnly: 목록 외 값 입력 금지, textReadOnly: 글자 입력 없이 고르기만)
+                //   편집기의 values/labels는 고를 수 있는 목록. editable이 아닌 콤보 열은 표시만 한다
+                {...(lookup && {
                   lookupDisplay: true,
-                  values: codes.map((c) => c.code),
-                  labels: codes.map((c) => c.name),
-                  editor: { type: 'dropdown', domainOnly: true, textReadOnly: true },
-                  editable: false,
+                  values: lookup.map((o) => o.value),
+                  labels: lookup.map((o) => o.label),
+                  editor: {
+                    type: 'dropdown',
+                    domainOnly: true,
+                    textReadOnly: true,
+                    values: pickable?.map((o) => o.value),
+                    labels: pickable?.map((o) => o.label),
+                  },
+                  editable: !!col.editable,
                 })}
               />
             );

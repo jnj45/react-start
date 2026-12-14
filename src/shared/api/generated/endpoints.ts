@@ -2,6 +2,12 @@
  * react-start API v1 — orval 자동 생성. 직접 수정하지 말고 pnpm api:gen 으로 다시 생성
  */
 import type {
+  Attachment,
+  AttachmentDeleteFilesParams,
+  AttachmentDownloadFilesParams,
+  AttachmentUploadFilesBody,
+  AttachmentUploadFilesParams,
+  AttachmentUploadResponse,
   AuthUser,
   CodeItem,
   FindCodesParams,
@@ -28,6 +34,82 @@ import type {
 
 import { apiRequest } from '../request';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * 여러 파일을 `files` 항목으로 올립니다. `attachId`가 **없으면 새 첨부파일 ID**를 매기고, **있으면 그 ID에 파일을 추가**합니다.
+ * 응답의 `attachId`를 업무 문서 저장 요청(예: 구매요청 `attachId`)에 담아 보내세요.
+ * 파일 1개 최대 용량, 첨부파일 ID 전체 최대 용량(기존 + 추가), 업로드 금지 확장자는 서버 설정(app.attachment)을 따릅니다.
+ * @summary 첨부파일 업로드
+ */
+export const attachmentUploadFiles = (
+  attachmentUploadFilesBody?: AttachmentUploadFilesBody,
+  params?: AttachmentUploadFilesParams,
+  options?: SecondParameter<typeof apiRequest<AttachmentUploadResponse>>,
+) => {
+  const formData =
+    attachmentUploadFilesBody === undefined
+      ? undefined
+      : (() => {
+          const formData = new FormData();
+          if (attachmentUploadFilesBody?.files !== undefined) {
+            attachmentUploadFilesBody?.files.forEach((value) => formData.append(`files`, value));
+          }
+          return formData;
+        })();
+
+  return apiRequest<AttachmentUploadResponse>(
+    { url: `/attachments`, method: 'POST', headers: { 'Content-Type': 'multipart/form-data' }, data: formData, params },
+    options,
+  );
+};
+
+/**
+ * 사용 중인 파일만 순번 순. 없는 첨부파일 ID면 빈 배열
+ * @summary 첨부파일 목록
+ */
+export const findAttachments = (attachId: string, options?: SecondParameter<typeof apiRequest<Attachment[]>>) => {
+  return apiRequest<Attachment[]>(
+    { url: `/attachments/${encodeURIComponent(String(attachId))}`, method: 'GET' },
+    options,
+  );
+};
+
+/**
+ * `attachSeqs`의 파일들을 삭제합니다 (사용여부만 N으로 바꾸고 실제 파일은 남깁니다). 하나라도 없으면 아무것도 삭제하지 않습니다.
+ * 응답은 삭제 후 남은 파일 목록입니다.
+ * @summary 첨부파일 삭제
+ */
+export const attachmentDeleteFiles = (
+  attachId: string,
+  params?: AttachmentDeleteFilesParams,
+  options?: SecondParameter<typeof apiRequest<Attachment[]>>,
+) => {
+  return apiRequest<Attachment[]>(
+    { url: `/attachments/${encodeURIComponent(String(attachId))}`, method: 'DELETE', params },
+    options,
+  );
+};
+
+/**
+ * `attachSeq`가 있으면 그 파일 하나를 원 파일명으로, **없으면 사용 중인 파일 전체를 `첨부파일.zip`으로 압축**해서 내려줍니다.
+ * 파일명은 `Content-Disposition` 헤더(`filename*=UTF-8''…`)에 있습니다.
+ * @summary 첨부파일 다운로드
+ */
+export const attachmentDownloadFiles = (
+  attachId: string,
+  params?: AttachmentDownloadFilesParams,
+  options?: SecondParameter<typeof apiRequest<Blob>>,
+) => {
+  return apiRequest<Blob>(
+    {
+      url: `/attachments/${encodeURIComponent(String(attachId))}/download`,
+      method: 'GET',
+      params,
+      responseType: 'blob',
+    },
+    options,
+  );
+};
 
 /**
  * 응답 `status`에 따라 다음 단계가 달라집니다.
@@ -296,6 +378,10 @@ export const purchaseRequestFindItems = (
   );
 };
 
+export type AttachmentUploadFilesResult = NonNullable<Awaited<ReturnType<typeof attachmentUploadFiles>>>;
+export type FindAttachmentsResult = NonNullable<Awaited<ReturnType<typeof findAttachments>>>;
+export type AttachmentDeleteFilesResult = NonNullable<Awaited<ReturnType<typeof attachmentDeleteFiles>>>;
+export type AttachmentDownloadFilesResult = NonNullable<Awaited<ReturnType<typeof attachmentDownloadFiles>>>;
 export type AuthLoginResult = NonNullable<Awaited<ReturnType<typeof authLogin>>>;
 export type AuthLogoutResult = NonNullable<Awaited<ReturnType<typeof authLogout>>>;
 export type AuthFindMeResult = NonNullable<Awaited<ReturnType<typeof authFindMe>>>;

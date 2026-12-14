@@ -42,6 +42,8 @@ export interface PurchaseRequestSaveRequest {
   reqDate?: string;
   /** 비고 (1,000 Byte 이내) */
   remark?: string;
+  /** 첨부파일 ID (POST /attachments 업로드 응답의 attachId). 첨부파일이 없으면 비움. 수정 때 비우면 기존 값 유지 */
+  attachId?: string;
   /** 구매요청품목 (1건 이상) */
   items: SaveItem[];
 }

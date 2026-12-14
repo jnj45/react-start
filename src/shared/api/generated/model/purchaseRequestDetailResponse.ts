@@ -51,6 +51,8 @@ export interface PurchaseRequestDetailResponse {
   approvalNo: string;
   /** 비고 */
   remark: string;
+  /** 첨부파일 ID (없으면 ''). 첨부파일을 추가로 올릴 때 POST /attachments 에 보낸다 */
+  attachId: string;
   /** 첨부파일 목록 */
   attachments: Attachment[];
 }

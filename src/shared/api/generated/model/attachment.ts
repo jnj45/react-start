@@ -3,10 +3,12 @@
  */
 
 export interface Attachment {
-  /** 파일 ID */
-  fileId: string;
-  /** 파일명 */
-  fileName: string;
+  /** 첨부파일 ID */
+  attachId: string;
+  /** 첨부파일 순번 (1~99). 다운로드·삭제 때 파일을 가리키는 값 */
+  attachSeq: number;
+  /** 원 파일명 (사용자가 올린 파일명) */
+  orgFileName: string;
   /** 파일 크기 (byte) */
-  size: number;
+  fileSize: number;
 }

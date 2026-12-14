@@ -7,11 +7,11 @@
  */
 import dayjs from 'dayjs';
 import type {
-  Attachment,
   PurchaseRequest,
   PurchaseRequestDetailResponse,
   PurchaseRequestItem,
 } from '../../shared/api/generated/model';
+import { sampleAttachId } from './attachments';
 import { itemPool } from './items';
 
 // 구매요청 15건. [상태, 품목구분, 요청구분, 결재상태, 구매요청명, 요청부서, 구매요청자, 구매담당자(접수 전이면 '')]
@@ -80,15 +80,8 @@ const reqDateOf = (no: number) =>
     .format(DATE);
 const RECEIVED_STATUSES = ['RECEIVED', 'DONE', 'HOLD', 'REJECTED'];
 
-// 일부 요청에만 첨부파일을 둔다 (요청번호 → 파일 목록)
-const attachmentsByNo: Record<number, Attachment[]> = {
-  3: [{ fileId: 'F0301', fileName: '경비용역_과업지시서.pdf', size: 482_133 }],
-  4: [
-    { fileId: 'F0401', fileName: '전기설비_설계도면.dwg', size: 3_215_870 },
-    { fileId: 'F0402', fileName: '공사내역서.xlsx', size: 88_412 },
-  ],
-  12: [{ fileId: 'F1201', fileName: '소방설비_점검결과.pdf', size: 1_204_551 }],
-};
+// 일부 요청에만 첨부파일을 둔다 (파일 목록은 data/attachments.ts. 상세 조회 때 첨부파일 ID로 찾는다)
+const ATTACHED_NOS = [3, 4, 12];
 
 // 화면에는 최신순(15번 → 1번)으로 보이도록 뒤집는다.
 // 목록 API도 이 상세 데이터를 그대로 쓴다 (목록 화면은 필요한 필드만 사용).
@@ -121,7 +114,8 @@ export const purchaseRequestDetails: PurchaseRequestDetailResponse[] = seeds
       budget: isForeign ? 25_000 * no : 5_000_000 * no,
       approvalNo: approvalStatus === 'NONE' ? '' : `AP2026110000${pad(no)}`,
       remark: no % 3 === 0 ? `${reqDept} 요청 건입니다. 납품 일정은 담당자와 협의 바랍니다.` : '',
-      attachments: attachmentsByNo[no] ?? [],
+      attachId: ATTACHED_NOS.includes(no) ? sampleAttachId(no) : '',
+      attachments: [], // 상세 조회 핸들러가 attachId로 채운다 (handlers/purchase.ts)
     };
   })
   .reverse();

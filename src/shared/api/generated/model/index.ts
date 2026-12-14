@@ -3,6 +3,11 @@
  */
 
 export * from './attachment';
+export * from './attachmentDeleteFilesParams';
+export * from './attachmentDownloadFilesParams';
+export * from './attachmentUploadFilesBody';
+export * from './attachmentUploadFilesParams';
+export * from './attachmentUploadResponse';
 export * from './authUser';
 export * from './authUserRole';
 export * from './codeItem';

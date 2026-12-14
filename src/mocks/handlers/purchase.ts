@@ -1,7 +1,7 @@
 /**
  * 구매요청 API 목 핸들러
  * - GET /purchase-requests?reqDateFrom=&reqDateTo=&company=&...   구매요청 목록 (검색조건으로 필터링)
- * - GET /purchase-requests/:prNo            구매요청 상세
+ * - GET /purchase-requests/:prNo            구매요청 상세 (+ attachId의 사용 중인 첨부파일 목록)
  * - GET /purchase-requests/:prNo/items      구매요청 품목 목록
  * - POST /purchase-requests                 구매요청 등록 (임시저장 / 구매요청)
  * - PUT  /purchase-requests/:prNo           작성중 구매요청 수정 (저장 / 구매요청)
@@ -22,15 +22,19 @@
  *   - 구매요청일자는 요청 값과 관계없이 오늘(등록·수정 시점)로 저장한다
  *   - 납품기한·계약기간은 오늘 이후(오늘 포함)만. 계약기간은 단가계약(UNIT_PRICE)이면 필수, 아니면 비워서 저장
  *   - 목 데이터는 메모리에만 저장된다 (새로고침하면 등록한 건이 사라짐)
+ *   - 첨부파일 ID(attachId)는 화면이 먼저 POST /attachments 로 받은 값. 업로드된 적 없는 ID면 400
  *
  * 수정 규칙
  *   - 구매요청자 본인만 (아니면 403), 상태가 DRAFT(작성중)인 건만 (아니면 409)
  *   - 회사·구매요청번호·구매요청자는 바꾸지 않는다. 품목은 보낸 목록으로 통째로 바꾼다 (순번 1부터 다시)
  *   - action은 등록과 같다: DRAFT → 작성중 유지, REQUEST → 구매요청
+ *   - 첨부파일 ID를 비워 보내면 기존 값 유지
  */
 import dayjs from 'dayjs';
 import { delay, http, HttpResponse } from 'msw';
 import { purchaseRequestDetails, purchaseRequestItems } from '../data/purchaseRequests';
+import { findAttachments } from '../data/attachments';
+import { hasAttachId } from './attachment';
 import { findUserByToken } from './auth';
 import type {
   PurchaseRequestDetailResponse,
@@ -79,6 +83,7 @@ function normalize(body: PurchaseRequestSaveRequest): NormalizedSaveRequest {
     contractStart: isUnitPrice ? (body.contractStart ?? '') : '',
     contractEnd: isUnitPrice ? (body.contractEnd ?? '') : '',
     remark: body.remark ?? '',
+    attachId: body.attachId?.trim() ?? '',
     // 기본값을 먼저 쓰고 ...it 으로 덮는다 → 요청에 있는 값은 그대로, 없는 필드만 기본값
     items: (body.items ?? []).map((it) => ({
       spec: '',
@@ -118,6 +123,7 @@ function validate(body: PurchaseRequestSaveRequest) {
   if (!Array.isArray(body.items) || body.items.length === 0) return '구매요청품목을 1건 이상 등록하세요.';
   const badRow = body.items.findIndex((it) => !(it.qty > 0) || !it.deliveryPlace?.trim());
   if (badRow >= 0) return `구매요청품목 ${badRow + 1}행의 요청수량·납품장소를 확인하세요.`;
+  if (body.attachId && !hasAttachId(body.attachId)) return '첨부파일 정보를 찾을 수 없습니다. 파일을 다시 올려 주세요.';
   return undefined;
 }
 
@@ -154,7 +160,9 @@ export const purchaseHandlers = [
     await delay(200);
     const detail = purchaseRequestDetails.find((d) => d.prNo === params.prNo);
     if (!detail) return HttpResponse.json({ message: '구매요청을 찾을 수 없습니다.' }, { status: 404 });
-    return HttpResponse.json(detail);
+    // 첨부파일 목록은 저장해 두지 않고 조회할 때 첨부파일 ID로 찾는다 (백엔드와 같음)
+    const attachments = detail.attachId ? findAttachments(detail.attachId) : [];
+    return HttpResponse.json({ ...detail, attachments });
   }),
 
   http.get<{ prNo: string }>(`${API}/purchase-requests/:prNo/items`, async ({ params }) => {
@@ -197,6 +205,7 @@ export const purchaseHandlers = [
       approvalStatus: 'NONE',
       approvalNo: '',
       remark: body.remark,
+      attachId: body.attachId,
       attachments: [],
     };
     // 최신 건이 목록 맨 위에 오도록 앞에 넣는다 (unshift)
@@ -239,6 +248,7 @@ export const purchaseHandlers = [
       contractEnd: body.contractEnd,
       reqDate: body.reqDate,
       remark: body.remark,
+      attachId: body.attachId || detail.attachId, // 비워 보내면 기존 값 유지
     });
     purchaseRequestItems[detail.prNo] = toItems(body);
     return HttpResponse.json({ prNo: detail.prNo });

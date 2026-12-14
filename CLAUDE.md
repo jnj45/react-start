@@ -44,7 +44,7 @@ openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scrip
   - 대신 **export 이름은 도메인 접두어로 고유하게** (`usePurchaseRequests`, `PurchaseRequestFormSchema`, `PurchaseRequestDetail`) → 자동 import·검색 충돌 방지
   - 파일이 커지면 그때 화면별로 분리(`api.ts` → `registApi.ts` 등)하거나 하위 폴더로 나눔
 - **업무 화면(`features/**`)에는 CSS 파일을 만들지 않음.** 모양은 공통 컴포넌트·`shared/**` CSS·CSS 변수로만 처리
-  - 공통에 없는 모양이 필요하면 먼저 공통 컴포넌트를 추가하거나 넓힘 (예: 첨부 목록 `shared/file/AttachList`, 로딩 `shared/page/PageLoading`, 버튼 여러 개는 `SectionHeader extra`에 `<>...</>`로 전달)
+  - 공통에 없는 모양이 필요하면 먼저 공통 컴포넌트를 추가하거나 넓힘 (예: 첨부파일 `shared/file/AttachFiles`, 로딩 `shared/page/PageLoading`, 버튼 여러 개는 `SectionHeader extra`에 `<>...</>`로 전달)
   - 한두 줄 여백 정도는 인라인 `style` 허용. 공통 CSS 클래스는 그 CSS를 import하는 공통 컴포넌트를 통해서만 사용
   - 예외: 업무 틀을 쓰지 않는 화면(로그인 `features/auth/LoginPage.css`)
 - 파일명 대소문자만 바꿀 때 주의 (Windows는 대소문자 구분 안 함, Linux 빌드 서버는 구분)
@@ -59,6 +59,9 @@ openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scrip
 - 폼 입력 컴포넌트는 `useId`로 라벨과 입력을 연결 (새 Form* 컴포넌트도 동일하게)
 - **팝업은 `shared/popup/StdPopup`만 사용**(모달 레이어, 타이틀바 [닫기]+업무버튼, 이동·크기조절, 기본 창의 80%·최소 1000x800). 상세 항목 표는 `shared/page/DetailTable`. 예시는 `PurchaseRequestPopup.tsx`(상세조회·수정·등록 겸용). 데이터를 받은 뒤 정해지는 타이틀바 버튼은 `StdPopupActions`로 붙임
 - 그리드 링크 열(`link: true`) 클릭은 `StdGrid`의 `onLinkClick`으로 처리
+- **첨부파일은 `shared/file/AttachFiles`만 사용** (드래그앤드롭·선택 삭제·다운로드·업로드 진행바). 업무 테이블에는 `attach_id`만 저장
+  - 추가·삭제는 화면에만 두었다가 저장 버튼에서 `AttachFilesHandle.commit(attachId => 문서저장)`으로 반영(업로드 → 문서 저장 → 삭제). 변경 여부는 `isDirty()`. 예시는 `PurchaseRequestPopup.tsx`
+  - 용량 한도는 `.env`의 `VITE_ATTACH_MAX_FILE_SIZE`·`VITE_ATTACH_MAX_TOTAL_SIZE` (백엔드 `app.attachment`와 같은 값으로 맞춤)
 - 행마다 입력 가능 열이 다르면 `StdColumn.editable`에 함수(`(row) => boolean`), 일부 행만 체크하려면 `StdGrid`의 `isRowCheckable`. 예시는 `features/system/message/MessageList.tsx`
 - 그리드 그룹 헤더(헤더 여러 줄)는 `StdGrid`의 `layout` prop(`StdLayoutItem[]`) 사용. 지정 시 layout에 넣은 열만 표시됨
 - **그리드 개인화**: `StdGrid`의 `gridId`(필수, `'<menuId>.<그리드 이름>'`, 앱 전체 고유·변경 금지)로 사용자별 열 너비·순서·숨김을 서버(`/grid-settings/:gridId`)에 자동 저장/복원. 숨김·초기화는 헤더 우클릭 메뉴. 그룹 `name`도 저장 키이므로 바꾸지 않음

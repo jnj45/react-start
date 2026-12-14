@@ -3,7 +3,7 @@
  *
  * 서버와 주고받는 타입은 백엔드 명세에서 자동 생성된 shared/api/generated/model 을 그대로 쓴다.
  *   PurchaseRequest               GET /purchase-requests 목록의 한 행
- *   PurchaseRequestDetailResponse GET /purchase-requests/:prNo 상세 (+ 첨부파일 Attachment[])
+ *   PurchaseRequestDetailResponse GET /purchase-requests/:prNo 상세 (+ 첨부파일 ID attachId, 파일 목록 Attachment[])
  *   PurchaseRequestItem           GET /purchase-requests/:prNo/items 품목의 한 행
  *   PurchaseRequestSaveRequest    POST /purchase-requests 등록, PUT /purchase-requests/:prNo 수정 요청 본문
  *                                 (품목 SaveItem[], 저장 구분 action: PurchaseRequestSaveRequestAction)

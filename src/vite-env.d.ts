@@ -13,6 +13,10 @@ interface ImportMetaEnv {
   /** 'true'이면 개발 서버에서 MSW로 모든 API를 처리 */
   readonly VITE_USE_MOCK: string;
   readonly VITE_REALGRID_LICENSE?: string;
+  /** 첨부파일 1개 최대 용량 (예: 20MB). 백엔드 app.attachment.max-file-size 와 같게 */
+  readonly VITE_ATTACH_MAX_FILE_SIZE: string;
+  /** 첨부파일 ID 하나의 전체 최대 용량 (예: 100MB). 백엔드 app.attachment.max-total-size 와 같게 */
+  readonly VITE_ATTACH_MAX_TOTAL_SIZE: string;
 }
 
 interface ImportMeta {

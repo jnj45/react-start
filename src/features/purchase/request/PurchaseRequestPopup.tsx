@@ -9,15 +9,18 @@
  *   - 모든 모드가 기본정보를 RHF 폼으로 그린다. 조회는 readOnly로 값만 보여 주고,
  *     등록·수정은 같은 입력칸에 값을 입력한다 → 화면 배치가 항상 같다.
  *   - 입력이 가능한 경우(등록·수정)는 RequestEditor 하나가 처리한다. 등록은 구매진행정보를 숨긴다.
- *   - 결재문서 보기, 첨부파일 등록·내려받기는 아직 구현하지 않았다.
+ *   - 첨부파일은 공통 AttachFiles(shared/file)가 처리한다. 조회는 내려받기만, 등록·수정은 추가·삭제도 가능
+ *   - 결재문서 보기는 아직 구현하지 않았다.
  *
  * [저장 처리 순서] [임시저장]·[저장]·[구매요청] 공통
  *   1) 그리드에서 입력 중인 셀 확정 (StdGridHandle.commit)
- *   2) 수정 팝업의 [저장]이면 바뀐 내용이 있는지 확인 → 없으면 '변경사항이 없습니다.'
+ *   2) 수정 팝업의 [저장]이면 바뀐 내용(기본정보·품목·첨부파일)이 있는지 확인 → 없으면 '변경사항이 없습니다.'
  *   3) 기본정보 Zod 검증 (handleSubmit) → 실패하면 입력칸 아래 오류 + 첫 오류 알림
  *   4) 품목 1건 이상, 행마다 PurchaseRequestItemSchema 검증 → 실패하면 그 셀로 이동
  *   5) 확인창('저장하시겠습니까?' / '구매요청하시겠습니까?') → [확인]이면
- *   6) 등록 POST / 수정 PUT → 성공 알림, 팝업 닫기, 목록 자동 재조회(api.ts) / 실패 시 'OO이 실패하였습니다.'
+ *   6) 첨부파일 반영 + 저장: AttachFilesHandle.commit이 추가한 파일 업로드(진행바) → 등록 POST / 수정 PUT(첨부파일 ID 포함)
+ *      → 삭제한 파일 삭제 순으로 처리 → 성공 알림, 팝업 닫기, 목록 자동 재조회(api.ts)
+ *      / 실패 시 'OO이 실패하였습니다.' (파일 용량 초과 등 서버 사유를 함께 표시)
  *
  * [팝업 틀과 버튼] StdPopup은 바깥(PurchaseRequestPopup 아래)에서 한 번만 그리고,
  *   업무버튼은 내용 컴포넌트가 StdPopupActions로 타이틀바에 붙인다 (StdPopup.tsx 참고).
@@ -30,7 +33,7 @@
  *   - 서버 데이터(구매요청번호·진행상태·첨부 등): usePopupHeader()가 상세조회 Hook을 다시 호출
  *     (같은 queryKey라 서버에 다시 요청하지 않고 캐시를 읽는다)
  */
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Alert, App, Button, Result, Tooltip } from 'antd';
 import { DeleteOutlined, FileSearchOutlined, PlusOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useFormContext, useWatch, type FieldErrors } from 'react-hook-form';
@@ -39,7 +42,7 @@ import { StdPopup, StdPopupActions } from '../../../shared/popup/StdPopup';
 import { DetailField, DetailTable } from '../../../shared/page/DetailTable';
 import { PageLoading } from '../../../shared/page/PageLoading';
 import { SectionHeader } from '../../../shared/page/SectionHeader';
-import { AttachList } from '../../../shared/file/AttachList';
+import { AttachFiles, type AttachFilesHandle } from '../../../shared/file/AttachFiles';
 import { StdGrid, type StdGridHandle } from '../../../shared/grid/StdGrid';
 import { FormCodeRadio } from '../../../shared/form/FormCodeRadio';
 import { FormCodeSelect } from '../../../shared/form/FormCodeSelect';
@@ -246,6 +249,8 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
   // (조회 결과를 처음 값으로만 쓰고 그 뒤로는 사용자가 고친 값 — 서버 데이터를 복사해 두는 것과 다름)
   const [items, setItems] = useState<PurchaseRequestItemRow[]>(initialItems);
   const gridRef = useRef<StdGridHandle<PurchaseRequestItemRow>>(null);
+  // 첨부파일: 추가·삭제는 화면에만 두었다가 저장할 때 commit으로 서버에 반영한다 (AttachFiles.tsx 상단 참고)
+  const attachRef = useRef<AttachFilesHandle>(null);
   const [itemSearchOpen, setItemSearchOpen] = useState(false);
 
   // Hook은 조건 없이 항상 호출해야 하므로 두 mutation을 모두 만들고, 쓸 것만 고른다 (Hook 규칙은 LoginPage.tsx 상단 참고)
@@ -330,7 +335,8 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
 
     // 2) 수정 화면의 [저장]: 바뀐 내용이 없으면 서버에 보내지 않는다
     //    ([구매요청]은 내용이 같아도 상태를 바꾸는 요청이므로 그대로 진행)
-    if (!isNew && action === 'DRAFT' && !isDirty && !itemsChanged(rows, initialItems)) {
+    const attachChanged = attachRef.current?.isDirty() ?? false;
+    if (!isNew && action === 'DRAFT' && !isDirty && !itemsChanged(rows, initialItems) && !attachChanged) {
       message.info({ key: 'pr-edit', content: '변경사항이 없습니다.' });
       return;
     }
@@ -345,10 +351,14 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
         cancelText: '취소',
       });
       if (!confirmed) return;
-      const body: PurchaseRequestSaveRequest = { action, ...values, items: rows.map(toSaveItem) };
       setSavingAction(action);
       try {
-        const result = isNew ? await create.mutateAsync(body) : await update.mutateAsync(body);
+        // 저장 함수를 commit에 넘긴다 → 파일 업로드로 받은 첨부파일 ID를 저장 요청에 담아 호출해 준다
+        const saveRequest = (attachId: string) => {
+          const body: PurchaseRequestSaveRequest = { action, ...values, attachId, items: rows.map(toSaveItem) };
+          return isNew ? create.mutateAsync(body) : update.mutateAsync(body);
+        };
+        const result = attachRef.current ? await attachRef.current.commit(saveRequest) : await saveRequest('');
         message.success(successMessage(action, result.prNo));
         closePopup();
       } catch (e) {
@@ -385,6 +395,7 @@ function RequestEditor({ initialForm, initialItems }: RequestEditorProps) {
       </StdPopupActions>
 
       <RequestBody
+        attachRef={attachRef}
         itemCount={items.length}
         itemExtra={
           // <>...</>(Fragment): 감싸는 태그 없이 여러 요소를 하나로 묶어 전달. 버튼 간격은 SectionHeader가 처리
@@ -437,7 +448,7 @@ function usePopupHeader() {
       reqDept: user?.deptName ?? '',
       approvalNo: '',
       progress: undefined, // 신규등록은 구매진행정보 영역을 숨긴다 (저장 후 상세조회에서 표시)
-      attachments: [],
+      attachId: '', // 첫 파일을 올릴 때 서버가 매긴다
     };
   }
   return {
@@ -447,7 +458,7 @@ function usePopupHeader() {
     reqDept: d.reqDept,
     approvalNo: d.approvalNo,
     progress: { buyer: d.buyer, receiptDate: d.receiptDate },
-    attachments: d.attachments,
+    attachId: d.attachId,
   };
 }
 
@@ -459,10 +470,12 @@ type RequestBodyProps = {
   itemExtra?: ReactNode;
   /** 구매요청품목 그리드. 조회·입력에 따라 다른 그리드를 받는다 ([슬롯] JSX를 prop으로 전달) */
   itemGrid: ReactNode;
+  /** 입력 화면에서 저장할 때 첨부파일을 반영하기 위한 ref (조회 전용은 없음) */
+  attachRef?: Ref<AttachFilesHandle>;
 };
 
-function RequestBody({ readOnly, itemCount, itemExtra, itemGrid }: RequestBodyProps) {
-  const { progress, attachments } = usePopupHeader();
+function RequestBody({ readOnly, itemCount, itemExtra, itemGrid, attachRef }: RequestBodyProps) {
+  const { progress, attachId } = usePopupHeader();
   return (
     <>
       <SectionHeader title="기본정보" />
@@ -487,7 +500,7 @@ function RequestBody({ readOnly, itemCount, itemExtra, itemGrid }: RequestBodyPr
       <SectionHeader title="첨부파일" />
       <DetailTable columns={1}>
         <DetailField label="첨부파일">
-          <AttachList files={attachments} />
+          <AttachFiles ref={attachRef} attachId={attachId} readOnly={readOnly} />
         </DetailField>
       </DetailTable>
     </>

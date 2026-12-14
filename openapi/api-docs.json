@@ -38,9 +38,302 @@
     {
       "name": "메시지관리",
       "description": "다국어 메시지 조회·등록·수정과 메시지 캐시. 번들 조회 외에는 시스템 관리자만"
+    },
+    {
+      "name": "첨부파일",
+      "description": "첨부파일 업로드·삭제·다운로드 (업무 공통)"
     }
   ],
   "paths": {
+    "/attachments": {
+      "post": {
+        "tags": [
+          "첨부파일"
+        ],
+        "summary": "첨부파일 업로드",
+        "description": "여러 파일을 `files` 항목으로 올립니다. `attachId`가 **없으면 새 첨부파일 ID**를 매기고, **있으면 그 ID에 파일을 추가**합니다.\n응답의 `attachId`를 업무 문서 저장 요청(예: 구매요청 `attachId`)에 담아 보내세요.\n파일 1개 최대 용량, 첨부파일 ID 전체 최대 용량(기존 + 추가), 업로드 금지 확장자는 서버 설정(app.attachment)을 따릅니다.\n",
+        "operationId": "attachmentUploadFiles",
+        "parameters": [
+          {
+            "name": "attachId",
+            "in": "query",
+            "description": "추가 업로드할 첨부파일 ID. 신규면 보내지 않는다",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "description": "업로드할 파일 (여러 개)",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공 (첨부파일 ID와 사용 중인 파일 전체 목록)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUploadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "파일 없음, 용량 초과, 업로드 금지 확장자, 최대 개수 초과 등 (사유는 message)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "추가 업로드할 첨부파일 ID가 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachId}": {
+      "get": {
+        "tags": [
+          "첨부파일"
+        ],
+        "summary": "첨부파일 목록",
+        "description": "사용 중인 파일만 순번 순. 없는 첨부파일 ID면 빈 배열",
+        "operationId": "findAttachments",
+        "parameters": [
+          {
+            "name": "attachId",
+            "in": "path",
+            "description": "첨부파일 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "첨부파일 ID 형식 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "첨부파일"
+        ],
+        "summary": "첨부파일 삭제",
+        "description": "`attachSeqs`의 파일들을 삭제합니다 (사용여부만 N으로 바꾸고 실제 파일은 남깁니다). 하나라도 없으면 아무것도 삭제하지 않습니다.\n응답은 삭제 후 남은 파일 목록입니다.\n",
+        "operationId": "attachmentDeleteFiles",
+        "parameters": [
+          {
+            "name": "attachId",
+            "in": "path",
+            "description": "첨부파일 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachSeqs",
+            "in": "query",
+            "description": "삭제할 첨부파일 순번 (여러 개는 attachSeqs=1&attachSeqs=2)",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공 (남은 파일 목록)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attachment"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "첨부파일 ID 형식 오류, 삭제할 순번 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 첨부파일 ID, 없거나 이미 삭제된 순번",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments/{attachId}/download": {
+      "get": {
+        "tags": [
+          "첨부파일"
+        ],
+        "summary": "첨부파일 다운로드",
+        "description": "`attachSeq`가 있으면 그 파일 하나를 원 파일명으로, **없으면 사용 중인 파일 전체를 `첨부파일.zip`으로 압축**해서 내려줍니다.\n파일명은 `Content-Disposition` 헤더(`filename*=UTF-8''…`)에 있습니다.\n",
+        "operationId": "attachmentDownloadFiles",
+        "parameters": [
+          {
+            "name": "attachId",
+            "in": "path",
+            "description": "첨부파일 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attachSeq",
+            "in": "query",
+            "description": "첨부파일 순번. 없으면 전체를 zip으로",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "파일 내용",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "첨부파일 ID 형식 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "토큰이 없거나 만료됨 → 로그인 화면으로 이동",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없거나 삭제된 파일, 다운로드할 파일 없음, 저장소에 실제 파일 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/login": {
       "post": {
         "tags": [
@@ -1276,24 +1569,56 @@
       "Attachment": {
         "type": "object",
         "properties": {
-          "fileId": {
+          "attachId": {
             "type": "string",
-            "description": "파일 ID"
+            "description": "첨부파일 ID",
+            "example": "0f8b5c1e-3c2a-4b7e-9d41-6a2f1e8c9b30"
           },
-          "fileName": {
+          "attachSeq": {
+            "type": "integer",
+            "format": "int32",
+            "description": "첨부파일 순번 (1~99). 다운로드·삭제 때 파일을 가리키는 값",
+            "example": 1
+          },
+          "orgFileName": {
             "type": "string",
-            "description": "파일명"
+            "description": "원 파일명 (사용자가 올린 파일명)",
+            "example": "견적서.pdf"
           },
-          "size": {
+          "fileSize": {
             "type": "integer",
             "format": "int64",
-            "description": "파일 크기 (byte)"
+            "description": "파일 크기 (byte)",
+            "example": 482133
           }
         },
         "required": [
-          "fileId",
-          "fileName",
-          "size"
+          "attachId",
+          "attachSeq",
+          "fileSize",
+          "orgFileName"
+        ]
+      },
+      "AttachmentUploadResponse": {
+        "type": "object",
+        "description": "첨부파일 업로드 결과",
+        "properties": {
+          "attachId": {
+            "type": "string",
+            "description": "첨부파일 ID (신규 업로드면 새로 매긴 값)",
+            "example": "0f8b5c1e-3c2a-4b7e-9d41-6a2f1e8c9b30"
+          },
+          "attachments": {
+            "type": "array",
+            "description": "사용 중인 첨부파일 전체 목록 (순번 순)",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          }
+        },
+        "required": [
+          "attachId",
+          "attachments"
         ]
       },
       "AuthUser": {
@@ -1843,6 +2168,10 @@
             "type": "string",
             "description": "비고"
           },
+          "attachId": {
+            "type": "string",
+            "description": "첨부파일 ID (없으면 ''). 첨부파일을 추가로 올릴 때 POST /attachments 에 보낸다"
+          },
           "attachments": {
             "type": "array",
             "description": "첨부파일 목록",
@@ -1854,6 +2183,7 @@
         "required": [
           "approvalNo",
           "approvalStatus",
+          "attachId",
           "attachments",
           "budget",
           "buyer",
@@ -2026,6 +2356,10 @@
           "remark": {
             "type": "string",
             "description": "비고 (1,000 Byte 이내)"
+          },
+          "attachId": {
+            "type": "string",
+            "description": "첨부파일 ID (POST /attachments 업로드 응답의 attachId). 첨부파일이 없으면 비움. 수정 때 비우면 기존 값 유지"
           },
           "items": {
             "type": "array",

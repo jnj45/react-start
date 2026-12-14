@@ -1,22 +1,71 @@
-/* 첨부파일 공통 스타일 (AttachList) */
+/* 첨부파일 공통 스타일 (AttachFiles) */
 .attach-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.attach-empty {
-  color: var(--text-muted);
+
+/* 드롭 영역: AntD Dragger 기본(큰 아이콘·넓은 여백)을 한 줄 높이로 줄인다 */
+.attach-drop.ant-upload-wrapper .ant-upload-drag .ant-upload-btn {
+  padding: 8px 0;
 }
+.attach-drop-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+
+.attach-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.attach-toolbar-extra {
+  display: flex;
+  gap: 6px;
+  margin-left: auto; /* 오른쪽 끝으로 */
+}
+
+.attach-progress {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.attach-empty,
+.attach-muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.attach-empty {
+  font-size: inherit;
+}
+
 .attach-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.attach-list li + li {
-  margin-top: 4px;
+.attach-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
 }
-.attach-size {
-  color: var(--text-muted);
-  font-size: 12px;
+/* 파일명 링크 버튼: 버튼 여백을 없애 일반 글자와 줄을 맞춘다. 긴 이름은 말줄임 */
+.attach-list .attach-name {
+  max-width: 70%;
+  height: auto;
+  padding: 0;
+  font-size: inherit; /* small 버튼 글자 크기 대신 목록 글자 크기 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

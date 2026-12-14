@@ -3,6 +3,7 @@
  * 새 업무 모듈의 핸들러를 만들면 여기에 펼쳐서 추가한다. 예) [...authHandlers, ...purchaseHandlers]
  * `...배열`(전개 구문): 배열의 요소들을 펼쳐서 새 배열에 넣는다.
  */
+import { attachmentHandlers } from './attachment';
 import { authHandlers } from './auth';
 import { codeHandlers } from './codes';
 import { gridSettingsHandlers } from './gridSettings';
@@ -19,4 +20,5 @@ export const handlers = [
   ...purchaseHandlers,
   ...itemHandlers,
   ...messageHandlers,
+  ...attachmentHandlers,
 ];

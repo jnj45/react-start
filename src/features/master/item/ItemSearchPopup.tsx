@@ -18,6 +18,7 @@ import { App, Button } from 'antd';
 import { CheckOutlined, SearchOutlined } from '@ant-design/icons';
 import { useForm } from 'react-hook-form';
 import { StdPopup } from '../../../shared/popup/StdPopup';
+import { ExcelDownloadButton } from '../../../app/page/ExcelDownloadButton';
 import { SearchPanel } from '../../../shared/page/SearchPanel';
 import { SectionHeader } from '../../../shared/page/SectionHeader';
 import { FormInput } from '../../../shared/form/FormInput';
@@ -97,9 +98,13 @@ function ItemSearchContent({ onClose, onSelect }: Omit<Props, 'open'>) {
         title="검색결과"
         count={items.length}
         extra={
-          <Button type="primary" icon={<CheckOutlined />} onClick={onConfirm}>
-            선택
-          </Button>
+          <>
+            {/* 공통팝업이라 파일명의 메뉴명은 이 팝업을 연 화면의 메뉴명이 된다 (ExcelDownloadButton.tsx 참고) */}
+            <ExcelDownloadButton gridRef={gridRef} gridName="품목검색결과" />
+            <Button type="primary" icon={<CheckOutlined />} onClick={onConfirm}>
+              선택
+            </Button>
+          </>
         }
       />
       <StdGrid

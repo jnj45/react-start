@@ -15,7 +15,7 @@
  * [초기화] 검색조건을 기본값(schema.ts의 defaultSearch)으로 되돌린다. 목록은 그대로.
  * [신규등록] 등록 팝업을 연다. 회사는 지금 검색조건에 선택된 회사로 고정된다.
  *   저장하면 목록이 자동으로 다시 조회된다 (api.ts의 useSavePurchaseRequest 참고).
- * [아직 구현하지 않은 기능] 엑셀다운로드 → 버튼만 배치해 두었다.
+ * [엑셀다운로드] 각 그리드 우측 상단의 공통 버튼(ExcelDownloadButton)이 그리드에 보이는 그대로 내려받는다.
  *
  * [모듈 store] 확정한 검색조건·선택한 행·열린 팝업과 그 기능(조회, 팝업 열기/닫기)은
  *   구매요청 모듈 store(store.ts)에 있다. 팝업 등 하위 컴포넌트가 props 없이 직접 꺼내 쓴다.
@@ -23,17 +23,20 @@
  * [MDI 탭 상태 유지] 다른 탭으로 이동해도 이 컴포넌트는 숨겨질 뿐 사라지지 않으므로
  *   입력한 검색조건·선택한 행이 그대로 유지된다 (app/layout/MdiContent.tsx 참고).
  */
+import { useRef } from 'react';
 import { App, Button } from 'antd';
-import { DownloadOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PageHeader } from '../../../app/page/PageHeader';
+import { ExcelDownloadButton } from '../../../app/page/ExcelDownloadButton';
 import { SearchPanel } from '../../../shared/page/SearchPanel';
 import { SectionHeader } from '../../../shared/page/SectionHeader';
 import { FormInput } from '../../../shared/form/FormInput';
 import { FormCodeSelect } from '../../../shared/form/FormCodeSelect';
 import { FormDateRange } from '../../../shared/form/FormDateRange';
-import { StdGrid } from '../../../shared/grid/StdGrid';
+import { StdGrid, type StdGridHandle } from '../../../shared/grid/StdGrid';
+import type { PurchaseRequest, PurchaseRequestItem } from '../../../shared/api/generated/model';
 import { usePurchaseRequestItems, usePurchaseRequests } from './api';
 import { ITEM_FIXED_COLS, itemColumns, REQUEST_FIXED_COLS, requestColumns } from './columns';
 import { defaultSearch, PurchaseRequestSearchSchema, type PurchaseRequestSearch } from './schema';
@@ -79,6 +82,10 @@ export default function PurchaseRequestRegistList() {
   // 이렇게 계산할 수 있는 값은 별도 state로 만들지 않는다 (state를 맞추는 useEffect가 필요 없어짐).
   const prNo = requests.some((r) => r.prNo === selectedPrNo) ? selectedPrNo : requests[0]?.prNo;
   const { data: items = [] } = usePurchaseRequestItems(prNo);
+
+  // 엑셀다운로드 버튼이 그리드에 명령할 수 있도록 각 그리드에 ref를 연결한다 (StdGrid.tsx 상단 참고)
+  const requestGridRef = useRef<StdGridHandle<PurchaseRequest>>(null);
+  const itemGridRef = useRef<StdGridHandle<PurchaseRequestItem>>(null);
 
   return (
     <>
@@ -129,13 +136,11 @@ export default function PurchaseRequestRegistList() {
       <SectionHeader
         title="등록현황"
         count={requests.length}
-        extra={
-          <Button size="small" icon={<DownloadOutlined />}>
-            엑셀다운로드
-          </Button>
-        }
+        // 파일명: 메뉴명-그리드명YYYYMMDD.xlsx (ExcelDownloadButton.tsx 참고)
+        extra={<ExcelDownloadButton gridRef={requestGridRef} gridName="등록현황" />}
       />
       <StdGrid
+        ref={requestGridRef}
         gridId="purchase.request.register.list" // 개인화 설정 저장 키: '<menuId>.<그리드 이름>'
         columns={requestColumns}
         rows={requests}
@@ -148,8 +153,13 @@ export default function PurchaseRequestRegistList() {
       />
 
       <div style={{ height: 14 }} />
-      <SectionHeader title="구매요청품목" count={items.length} />
+      <SectionHeader
+        title="구매요청품목"
+        count={items.length}
+        extra={<ExcelDownloadButton gridRef={itemGridRef} gridName="구매요청품목" />}
+      />
       <StdGrid
+        ref={itemGridRef}
         gridId="purchase.request.register.items"
         columns={itemColumns}
         rows={items}

@@ -59,6 +59,7 @@ openapi/      백엔드 OpenAPI 명세 스냅샷(api-docs.json, 커밋) · scrip
 - 폼 입력 컴포넌트는 `useId`로 라벨과 입력을 연결 (새 Form* 컴포넌트도 동일하게)
 - **팝업은 `shared/popup/StdPopup`만 사용**(모달 레이어, 타이틀바 [닫기]+업무버튼, 이동·크기조절, 기본 창의 80%·최소 1000x800). 상세 항목 표는 `shared/page/DetailTable`. 예시는 `PurchaseRequestPopup.tsx`(상세조회·수정·등록 겸용). 데이터를 받은 뒤 정해지는 타이틀바 버튼은 `StdPopupActions`로 붙임
 - 그리드 링크 열(`link: true`) 클릭은 `StdGrid`의 `onLinkClick`으로 처리
+- **그리드 엑셀다운로드는 `app/page/ExcelDownloadButton`만 사용**: 목록 그리드의 `SectionHeader extra`(우측 상단)에 두고(구매요청 팝업처럼 상세 화면의 그리드에는 두지 않음) `gridRef`(StdGrid ref)·`gridName`(보통 SectionHeader 제목)을 넘김. 그리드에 보이는 그대로(숨김·순서·그룹 헤더·서식, 콤보 열은 코드명) 내려받고 파일명은 `메뉴명-그리드명YYYYMMDD.xlsx`. 내부는 `StdGridHandle.exportExcel`(jszip 동적 import)
 - **첨부파일은 `shared/file/AttachFiles`만 사용** (드래그앤드롭·선택 삭제·다운로드·업로드 진행바). 업무 테이블에는 `attach_id`만 저장
   - 추가·삭제는 화면에만 두었다가 저장 버튼에서 `AttachFilesHandle.commit(attachId => 문서저장)`으로 반영(업로드 → 문서 저장 → 삭제). 변경 여부는 `isDirty()`. 예시는 `PurchaseRequestPopup.tsx`
   - 용량 한도는 `.env`의 `VITE_ATTACH_MAX_FILE_SIZE`·`VITE_ATTACH_MAX_TOTAL_SIZE` (백엔드 `app.attachment`와 같은 값으로 맞춤)

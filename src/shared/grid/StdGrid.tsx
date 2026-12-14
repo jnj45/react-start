@@ -28,6 +28,9 @@
  *   - 콤보 열(codeGroup / options)도 editable이면 드롭다운으로 고를 수 있다
  *   예시: features/purchase/request/PurchaseRequestPopup.tsx (등록 모드의 구매요청품목)
  *         features/system/message/MessageList.tsx (신규 행·기존 행의 입력 가능 열이 다른 그리드)
+ *
+ * [엑셀다운로드] StdGridHandle.exportExcel(파일명)이 그리드에 "보이는 그대로" xlsx로 내려받는다.
+ *   업무 화면은 직접 부르지 않고 공통 버튼 app/page/ExcelDownloadButton.tsx를 SectionHeader extra에 둔다.
  */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import RealGrid, { ValueType, type CellStyleCallback, type DataValues, type GridView } from 'realgrid';
@@ -87,6 +90,12 @@ export type StdGridHandle<T> = {
   commit: () => T[];
   /** 지정한 행·열의 셀로 이동 (검증 오류 위치 안내용). rowIndex는 rows 배열의 순번 */
   focusCell: (rowIndex: number, column: string) => void;
+  /**
+   * 화면에 보이는 그대로 엑셀(xlsx)로 내려받는다. 파일 저장까지 끝나면 true.
+   * 행이 없거나 그리드가 아직 만들어지지 않았으면 내려받지 않고 false.
+   * 보통은 공통 버튼 ExcelDownloadButton(app/page)을 쓴다.
+   */
+  exportExcel: (fileName: string) => Promise<boolean>;
 };
 
 // 그룹 헤더 타입은 gridLayout.ts에 정의. 업무 화면이 StdGrid에서 한 번에 import할 수 있게 다시 내보낸다.
@@ -229,6 +238,37 @@ export function StdGrid<T extends object>({
       const view = gridRef.current?.gridView as GridView | undefined;
       view?.setCurrent({ dataRow: rowIndex, column });
       view?.setFocus();
+    },
+    exportExcel: async (fileName) => {
+      const view = gridRef.current?.gridView as GridView | undefined;
+      if (!view || view.getItemCount() === 0) return false;
+      view.commit(true); // 입력 중인 셀 값도 포함되도록 먼저 확정
+      // [동적 import] import('jszip')는 이 코드가 처음 실행될 때 jszip을 따로 내려받는다
+      //   → 엑셀다운로드를 누르기 전에는 앱 첫 로딩 크기에 포함되지 않는다
+      const { default: JSZip } = await import('jszip');
+      // exportGrid는 콜백(done)으로 끝을 알리므로 Promise로 감싸 await할 수 있게 한다
+      return new Promise<boolean>((resolve) => {
+        view.exportGrid({
+          type: 'excel',
+          target: 'local', // 서버를 거치지 않고 브라우저에서 바로 파일 저장
+          fileName,
+          zip: JSZip, // RealGrid는 xlsx(zip 형식)를 만들 때 JSZip이 필요하다 (번들 환경에서는 모듈을 직접 넘김)
+          // [보이는 그대로] 아래는 RealGrid 기본값과 같지만 의도를 드러내기 위해 적어 둔다
+          //   allColumns: false → 사용자가 숨긴 열은 제외, linear: false → 그룹 헤더(여러 줄) 유지
+          //   열 순서·너비는 지금 그리드 배치(개인화 포함), 숫자는 #,##0 서식으로 나간다
+          allColumns: false,
+          linear: false,
+          // 콤보 열(codeGroup·options)은 코드값이 아니라 화면에 보이는 이름(label)으로 내보낸다
+          // (RealGrid 기본값은 false = 'RECEIVED' 같은 코드값이 그대로 나감)
+          lookupDisplay: true,
+          // 정렬·링크 색·입력 가능 셀 배경 등 grid.css의 모양을 화면에서 계산된 스타일 그대로 엑셀에 반영
+          // (grid.css가 '.std-grid .rg-align-left'처럼 하위 선택자라, 이 옵션 없이는 정렬이 빠진다)
+          useComputedStyle: true,
+          showProgress: true,
+          progressMessage: '엑셀 파일을 만드는 중입니다.',
+          done: () => resolve(true),
+        });
+      });
     },
   }));
 

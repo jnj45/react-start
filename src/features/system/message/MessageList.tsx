@@ -4,7 +4,7 @@
  * 화면 구성 (업무 화면 표준 구조는 PurchaseRequestRegistList.tsx 참고)
  *   1. PageHeader     [조회] [초기화]
  *   2. SearchPanel    메시지코드·메시지컨텐츠 (둘 다 선택, 부분 일치)
- *   3. 메시지 그리드   [추가] [삭제] [저장] [캐쉬 리프레쉬]
+ *   3. 메시지 그리드   [추가] [삭제] [저장] [캐쉬 리프레쉬] [엑셀다운로드]
  *
  * [편집 그리드] 조회한 메시지를 처음 값으로 그리드에서 바로 고치고, [저장]으로 한 번에 등록·수정한다.
  *   - [추가]: 첫 행에 새 행 (사용여부 Y, 언어 ko). 새 행은 모든 입력 열을 입력할 수 있다
@@ -12,6 +12,7 @@
  *   - 체크박스: 새 행만 체크 가능 → [삭제]는 체크한 새 행을 그리드에서 뺀다 (기존 메시지는 삭제하지 않음)
  *   - [저장]: 새 행(등록)과 바뀐 기존 행(수정)을 POST /messages 한 번으로 저장. 처리 순서는 onSave 참고
  *   - [캐쉬 리프레쉬]: 서버의 메시지 캐시를 DB 기준으로 다시 읽는다
+ *   - [엑셀다운로드]: 그리드에 보이는 그대로 내려받는다 (입력 중인 값 포함. app/page/ExcelDownloadButton.tsx)
  *   - 저장하지 않은 변경이 있는 채로 [조회]하면 확인창을 띄운다 (확인 → 변경사항을 버리고 조회)
  *   - 서버 오류는 응답의 message를 그대로 알린다
  *
@@ -31,6 +32,7 @@ import {
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PageHeader } from '../../../app/page/PageHeader';
+import { ExcelDownloadButton } from '../../../app/page/ExcelDownloadButton';
 import { SearchPanel } from '../../../shared/page/SearchPanel';
 import { SectionHeader } from '../../../shared/page/SectionHeader';
 import { FormInput } from '../../../shared/form/FormInput';
@@ -244,6 +246,7 @@ export default function MessageList() {
             <Button size="small" icon={<SyncOutlined />} loading={refreshCache.isPending} onClick={onRefreshCache}>
               캐쉬 리프레쉬
             </Button>
+            <ExcelDownloadButton gridRef={gridRef} gridName="메시지목록" />
           </>
         }
       />
